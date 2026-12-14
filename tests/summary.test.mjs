@@ -90,7 +90,7 @@ test('a run whose event deploys nowhere says so', () => {
     const markdown = render({ ...quiet, builds: [], scans: [], deploys: [], verifies: [] }, { plan: { result: 'success' }, check: { result: 'skipped' } }, context);
 
     assert.equal(markdown.split('\n')[0], '## ⚪ signews-api: nothing to deploy');
-    assert.match(markdown, /No environment of `\.infrastructure\/application\.yaml` deploys on a push of `v2\.0\.0`\./);
+    assert.match(markdown, /No environment of `\.infrastructure\/manifest\.yaml` deploys on a push of `v2\.0\.0`\./);
 });
 
 test('the formatters', () => {
@@ -144,7 +144,7 @@ test('a run blocked at Plan, with no report at all, still names the app and the 
 
     assert.equal(markdown.split('\n')[0], '## ❌ Deploy blocked at Plan');
     assert.equal(markdown.split('\n')[2], '`a0636b8` · ci: rebuild daily · push by jterrazz');
-    assert.match(markdown, /`\.infrastructure\/application\.yaml`\) could not be planned, so nothing was built/);
+    assert.match(markdown, /`\.infrastructure\/manifest\.yaml`\) was refused, so nothing was built/);
 });
 
 test('a run blocked at Build says nothing was pushed', () => {

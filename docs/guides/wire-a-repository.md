@@ -95,11 +95,22 @@ jobs:
             image-name: my-app
 ```
 
-`image-name` must equal the manifest's `metadata.name`, or the deploy
-refuses. The app owns `.infrastructure/application.yaml`, with a `deploy:`
-(`push` or `release`) on every environment, or at the root of a
-`scope: shared` app; its schema is `studio-infrastructure`'s
-[deploy contract](https://github.com/jterrazz/studio-infrastructure/blob/main/docs/reference/deploy-contract.md).
+`image-name` must equal the manifest's `identity.name`, or the run stops at
+Plan. The app owns its folder `.infrastructure/`:
+
+```text
+.infrastructure/
+  manifest.yaml                        the deploy contract, one file
+  observability/dashboards/<kind>.json Grafana dashboards, one per file
+  observability/alerts/<name>.yaml     Grafana rule groups, one per file
+```
+
+The manifest carries a `deploy:` (`push` or `release`) on every environment,
+or at the root of a `scope: shared` app; its schema and what each section
+renders are `studio-infrastructure`'s [manifest chart](https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/charts/manifest/README.md).
+Check renders it on every pull request and Plan before every build, so a
+manifest the chart refuses never reaches the cluster
+([the manifest](../concepts/architecture.md#the-manifest)).
 Each route's `smoke` block there is what Verify probes after a rollout.
 
 Each environment of the manifest is also a GitHub environment of the
@@ -107,7 +118,9 @@ repository (`shared` for a shared app), and its deployment branch policy is
 the gate on who deploys: `main` alone for a `deploy: push` one, `main` and
 the tag pattern `v*` for a `deploy: release` one, since its weekly rebuild
 runs from `main`. Create it before the first deploy; a Deploy job naming a
-missing environment creates it with no policy at all:
+missing environment creates it with no policy at all, and an environment
+with no policy lets any branch join the tailnet
+([secrets](../reference/secrets.md)):
 
 ```sh
 gh api -X PUT repos/jterrazz/<repo>/environments/<env> \
@@ -133,6 +146,17 @@ workflows:
 
 [`renovate/apps.json`](../../renovate/apps.json) says what it moves and what
 it merges by itself.
+
+## Pinning the pipeline
+
+`@main` is the default: the pipeline moves under every caller at once. The
+ref after `@` is the whole pipeline a run uses, its actions and scripts
+included, so a caller that wants a frozen one writes a commit instead, and a
+change here is tried in one repository by writing its branch:
+
+```yaml
+uses: jterrazz/studio-actions/.github/workflows/deploy-docker.yaml@<branch or commit>
+```
 
 ## A probe of its own
 

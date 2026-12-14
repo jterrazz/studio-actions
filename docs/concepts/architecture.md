@@ -27,8 +27,8 @@ Deploy checks that commit while it builds the image. A library's push to
 `actions/check` is the whole check, in one composite action, so that every
 family runs the same one and no reusable workflow calls another. In order:
 it installs the dependencies, then runs `make build`, `make lint`,
-hadolint over the Dockerfile when there is one, `make test`, and
-`make mutation` over the change. The `Makefile` is the whole contract on the
+hadolint over the Dockerfile when there is one, the render of the app's
+manifest when there is one, `make test`, and `make mutation` over the change. The `Makefile` is the whole contract on the
 caller's side ([wiring a repository](../guides/wire-a-repository.md)).
 
 Each option is an input, decided inside the action, so the job lists only
@@ -46,6 +46,8 @@ job in a Deploy run.
 | `browsers`        | `false`      | Provisions Playwright chromium, cached by the version the lockfile names                  |
 | `mutation`        | `true`       | Runs the `mutation` target, where the Makefile has one, over the change the event carries |
 | `dockerfile`      | `Dockerfile` | The file hadolint reads, when it exists; warnings only for now                            |
+| `manifest`        | `.infrastructure/manifest.yaml` | The app's manifest, rendered when it exists ([the manifest](#the-manifest)) |
+| `working-directory` | `.`        | The project's directory, where its Makefile is                                            |
 
 **Install** is its own pass. A Makefile that installs through a stamp
 (`node_modules/.install`, or a `node_modules` target) installs by that
@@ -79,14 +81,17 @@ measured by no later run, so it queues in a group of its own commit.
 
 `deploy-docker.yaml` builds an app's image and deploys it to the cluster
 [jterrazz/studio-infrastructure](https://github.com/jterrazz/studio-infrastructure)
-runs, through the shared app chart.
+runs, through its manifest chart.
 
 ```text
 Plan ─┬─ Check ──────────────────────┐
       └─ Build · sha-<7> ─ Scan ──────┴─ Deploy · <env> ─ Verify · <env> ─ Summary
 ```
 
-- **Plan** reads the app's manifest (`.infrastructure/application.yaml`):
+- **Plan** first renders the app's manifest (`.infrastructure/manifest.yaml`)
+  with the pinned chart, in every environment: a manifest the chart refuses
+  stops the run here, before an image is built
+  ([the manifest](#the-manifest)). It then reads it:
   each environment names `deploy: push` (every push to `main`) or
   `deploy: release` (a `v*` tag). The weekly schedule rebuilds both: `main`'s
   HEAD for the `push` environments and the newest `v*` tag for the `release`
@@ -99,7 +104,8 @@ Plan ─┬─ Check ───────────────────�
   tests run, and deploys only if both pass.
 - **Build** pushes the image as `sha-<7>`, the commit it was built from, with
   its OCI labels, and records its digest, size and base. It then stages the
-  deploy: the app chart, pulled once, and that digest, as an artifact.
+  deploy: the manifest chart at the pinned version, taken only when it is
+  the chart Plan rendered with, and that digest, as an artifact.
   Its layers come from GitHub's cache, one scope per image, so a push that
   keeps the lockfile skips both `npm ci` layers.
 - **Scan** reads that image with Trivy before anything deploys it.
@@ -120,8 +126,8 @@ running a newer digest reports itself superseded and moves no alias.
 
 | Input                      | Default                            | Effect                                                            |
 | -------------------------- | ---------------------------------- | ----------------------------------------------------------------- |
-| `image-name`               | required                           | The image, the release and the manifest's `metadata.name`         |
-| `manifest`                 | `.infrastructure/application.yaml` | The app's manifest                                                |
+| `image-name`               | required                           | The app's name: its image, and the manifest's `identity.name`     |
+| `manifest`                 | `.infrastructure/manifest.yaml`    | The app's manifest; `observability/` beside it holds its dashboards and alert rules |
 | `dockerfile`               | `Dockerfile`                       | Built with the repository root as context                         |
 | `timeout`                  | `5m`                               | Helm's wait, headroom for cert-manager on a first deploy          |
 | `mutation`                 | `false`                            | Mutation in Check, for an app whose push to `main` is its release |
@@ -129,6 +135,32 @@ running a newer digest reports itself superseded and moves no alias.
 
 A monorepo app points `dockerfile:` and `manifest:` into its own directory
 and scopes its push trigger with `paths:`; the build context stays the root.
+
+### The manifest
+
+An app's deploy contract is one file, `manifest.yaml`, judged by one chart:
+`studio-infrastructure`'s `charts/manifest`, whose schema is strict and whose
+templates refuse what a schema cannot say (a consumer its provider does not
+admit, a volume that leaves the app's directory, a rule file Grafana would
+refuse). [`scripts/chart.sh`](../../scripts/chart.sh) pins it once, as a pair:
+the version the registry serves, and the commit of the public repository
+that holds that version.
+
+- **Before a merge**, Check renders the manifest with the commit's copy, in
+  every environment, with what a deploy would hand it and a placeholder
+  digest. It needs no identity, so a pull request's run does it too.
+- **In a Deploy**, Plan renders it the same way before anything builds.
+  Build then pulls the version from the registry and compares it, file for
+  file, with the commit's copy: every repository pushes to the registry with
+  one account, so a chart is taken for what it contains, never for its tag.
+- **The deployer's part** is [`scripts/context.sh`](../../scripts/context.sh),
+  the one place it is built, for the render and for the rollout alike: the
+  environment, the image by digest, the repository, and the content of
+  `observability/dashboards/*.json`, `observability/alerts/*.yaml` and every
+  `files` source beside the manifest.
+
+The apps take a newer chart when the pair moves, in one commit here: nothing
+an infrastructure change publishes reaches a deploy before that.
 
 ### The summary
 
@@ -180,13 +212,14 @@ the binaries, and uploads them all to a GitHub Release. `go-version-file`
 | Action                                                           | Does                                                                                |
 | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | [`check`](../../actions/check)                                   | The whole check, recorded as a checks table                                         |
+| [`render-manifest`](../../actions/render-manifest)               | Renders an app's manifest with the pinned chart, for a repository whose check is its own |
 | [`plan-deploy`](../../actions/plan-deploy)                       | Resolves the builds and deployments of a Deploy run                                 |
 | [`connect-infra`](../../actions/connect-infra)                   | Reads the registry account from Infisical, joins Tailscale, logs in to the registry |
 | [`connect-cluster`](../../actions/connect-cluster)               | Points kubectl and helm at the cluster as the job's GitHub OIDC identity            |
 | [`build-image`](../../actions/build-image)                       | Builds and pushes `sha-<7>` with Buildx on the runner's tailnet                     |
 | [`scan-image`](../../actions/scan-image)                         | Scans an image with Trivy                                                           |
-| [`stage-deploy`](../../actions/stage-deploy)                     | Hands Deploy the app chart and the image's digest, so it needs no registry account  |
-| [`deploy-app`](../../actions/deploy-app)                         | Creates the namespace the app owns, then `helm upgrade --install` by digest         |
+| [`stage-deploy`](../../actions/stage-deploy)                     | Hands Deploy the manifest chart and the image's digest, so it needs no registry account |
+| [`deploy-app`](../../actions/deploy-app)                         | Creates the namespace the app owns, then `helm upgrade --install` of its manifest, by digest |
 | [`verify-app`](../../actions/verify-app)                         | Waits for the rollout, probes the routes, moves the alias                           |
 | [`prune-images`](../../actions/prune-images)                     | Deletes old tags, keeping `latest`, three `v*` and five `sha-*` builds              |
 | [`write-summary`](../../actions/write-summary)                   | Gathers the reports and renders the summary                                         |
@@ -194,7 +227,10 @@ the binaries, and uploads them all to a GitHub Release. `go-version-file`
 | [`resolve-mutation-range`](../../actions/resolve-mutation-range) | The commit a change started from, for a repository whose check is its own           |
 
 An action's logic lives in [`scripts/`](../../scripts), which the action
-reaches through its own path, so it is the same code a unit test runs. A few
+reaches through its own path, so it is the same code a unit test runs. A
+shared workflow fetches its own commit of this repository beside the
+workspace as each job's first step, and calls the actions from there: the
+ref a caller writes after `@` is the whole pipeline it runs. A few
 facts behind the actions:
 
 - **connect-infra** joins Tailscale through the trust credential for its ref
@@ -208,15 +244,12 @@ facts behind the actions:
 - **deploy-app** creates the namespace `<app>-<env>` (`<app>` for a shared
   app), labelled `studio.jterrazz.com/{tier,app,repository}` and its
   environment or scope, with the RoleBinding the repository acts through,
-  before helm: the cluster's ownership policy reads both. It passes
-  `meta.repository`, which the chart stamps on the Deployment, and
-  `studio-infrastructure`'s `make redeploy-apps` reads it back. Every
-  `dashboards/*.json` and `alerts/*.yaml` beside the manifest becomes a
-  `spec.dashboards` or `spec.alerts` entry.
+  before helm: the cluster's ownership policy reads both. It passes the
+  repository, which the chart stamps on the Deployment, and
+  `studio-infrastructure`'s `make redeploy-apps` reads it back.
 - **prune-images** keeps a recent `sha-*` build because another run may be
   about to deploy it, and deletes a digest only when no kept tag shares it.
   The registry's blobs are swept by the infrastructure's weekly `registry-gc`.
 
 What the manifest holds, and what the cluster promises an app in return, are
-`studio-infrastructure`'s
-[deploy contract](https://github.com/jterrazz/studio-infrastructure/blob/main/docs/reference/deploy-contract.md).
+`studio-infrastructure`'s [manifest chart](https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/charts/manifest/README.md).

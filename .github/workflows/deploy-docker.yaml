@@ -4,7 +4,7 @@ on:
   workflow_call:
     inputs:
       image-name:
-        description: Image name (without registry prefix); must be the manifest's metadata.name
+        description: The app's name, which is its image's (without registry prefix); must be the manifest's identity.name
         required: true
         type: string
       node-version:
@@ -24,8 +24,8 @@ on:
         default: "5m"
         type: string
       manifest:
-        description: Path to the app's manifest
-        default: ".infrastructure/application.yaml"
+        description: Path to the app's manifest; its dashboards and alert rules are in observability/ beside it
+        default: ".infrastructure/manifest.yaml"
         type: string
       dockerfile:
         description: Path to the Dockerfile
@@ -35,9 +35,14 @@ on:
 env:
   REGISTRY: registry.internal.jterrazz.com
 
-# invariant: Plan → (Check ‖ Build) → Scan → Deploy · <env> → Verify · <env>, then Summary. The
-# image builds while the checks run, and deploys only once both passed and the scan let it
-# through. Each job hands its facts to Summary as a JSON report artifact.
+# invariant: Plan → (Check ‖ Build) → Scan → Deploy · <env> → Verify · <env>, then Summary. Plan
+# renders the manifest with the pinned chart before anything builds, so a manifest the chart
+# refuses costs no image. The image builds while the checks run, and deploys only once both
+# passed and the scan let it through. Each job hands its facts to Summary as a JSON report artifact.
+# invariant: every job fetches this workflow's own commit of studio-actions beside the workspace
+# ("Fetch the pipeline") and calls its actions from there, so the ref a caller writes after `@`
+# is the whole pipeline it runs: a branch runs the branch's actions, a commit pins them all.
+# Beside the workspace, never inside it: a caller's lint, tests and image build read their tree.
 jobs:
   plan:
     name: Plan
@@ -51,9 +56,22 @@ jobs:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Fetch the pipeline
+        env:
+          REPOSITORY: ${{ job.workflow_repository }}
+          COMMIT: ${{ job.workflow_sha }}
+        run: git clone --quiet --depth 1 --revision "$COMMIT" "https://github.com/$REPOSITORY" "$GITHUB_WORKSPACE/../.studio-actions"
+
+      # invariant: before the plan, so a manifest the chart refuses builds nothing and deploys nowhere.
+      - name: Render manifest
+        uses: ./../.studio-actions/actions/render-manifest
+        with:
+          manifest: ${{ inputs.manifest }}
+          app: ${{ inputs.image-name }}
+
       - name: Plan
         id: plan
-        uses: jterrazz/studio-actions/actions/plan-deploy@main
+        uses: ./../.studio-actions/actions/plan-deploy
         with:
           image-name: ${{ inputs.image-name }}
           manifest: ${{ inputs.manifest }}
@@ -74,13 +92,21 @@ jobs:
           # value: the whole history only for mutation.
           fetch-depth: ${{ inputs.mutation && github.event_name == 'push' && '0' || '1' }}
 
+      - name: Fetch the pipeline
+        env:
+          REPOSITORY: ${{ job.workflow_repository }}
+          COMMIT: ${{ job.workflow_sha }}
+        run: git clone --quiet --depth 1 --revision "$COMMIT" "https://github.com/$REPOSITORY" "$GITHUB_WORKSPACE/../.studio-actions"
+
       - name: Check
-        uses: jterrazz/studio-actions/actions/check@main
+        uses: ./../.studio-actions/actions/check
         with:
           node-version: ${{ inputs.node-version }}
           browsers: ${{ inputs.browsers }}
           mutation: ${{ inputs.mutation }}
           dockerfile: ${{ inputs.dockerfile }}
+          # value: Plan rendered it, before this job started.
+          manifest: ""
           summary: false
           report: check
 
@@ -106,12 +132,18 @@ jobs:
         with:
           ref: ${{ matrix.build.ref }}
 
+      - name: Fetch the pipeline
+        env:
+          REPOSITORY: ${{ job.workflow_repository }}
+          COMMIT: ${{ job.workflow_sha }}
+        run: git clone --quiet --depth 1 --revision "$COMMIT" "https://github.com/$REPOSITORY" "$GITHUB_WORKSPACE/../.studio-actions"
+
       - name: Connect to infrastructure
-        uses: jterrazz/studio-actions/actions/connect-infra@main
+        uses: ./../.studio-actions/actions/connect-infra
 
       - name: Build image
         id: build
-        uses: jterrazz/studio-actions/actions/build-image@main
+        uses: ./../.studio-actions/actions/build-image
         with:
           image-name: ${{ inputs.image-name }}
           sha: ${{ matrix.build.sha }}
@@ -120,7 +152,7 @@ jobs:
           report: build-${{ matrix.build.short }}
 
       - name: Stage deploy
-        uses: jterrazz/studio-actions/actions/stage-deploy@main
+        uses: ./../.studio-actions/actions/stage-deploy
         with:
           digest: ${{ steps.build.outputs.digest }}
           artifact: stage-${{ matrix.build.tag }}
@@ -146,11 +178,17 @@ jobs:
           sparse-checkout: .trivyignore.yaml
           sparse-checkout-cone-mode: false
 
+      - name: Fetch the pipeline
+        env:
+          REPOSITORY: ${{ job.workflow_repository }}
+          COMMIT: ${{ job.workflow_sha }}
+        run: git clone --quiet --depth 1 --revision "$COMMIT" "https://github.com/$REPOSITORY" "$GITHUB_WORKSPACE/../.studio-actions"
+
       - name: Connect to infrastructure
-        uses: jterrazz/studio-actions/actions/connect-infra@main
+        uses: ./../.studio-actions/actions/connect-infra
 
       - name: Scan image
-        uses: jterrazz/studio-actions/actions/scan-image@main
+        uses: ./../.studio-actions/actions/scan-image
         with:
           image: ${{ env.REGISTRY }}/${{ inputs.image-name }}:${{ matrix.build.tag }}
           tag: ${{ matrix.build.tag }}
@@ -165,6 +203,8 @@ jobs:
     # invariant: the environment's branch policy is the gate on who deploys (main, and v* for a
     # `deploy: release` one); its token names the environment, not the ref, so this job holds no
     # registry account: Build staged the chart and the digest.
+    # hazard: a job that names an environment the repository does not have creates it, with no
+    # branch policy at all; each environment of a manifest is created first (wire-a-repository).
     environment:
       name: ${{ matrix.target.env }}
     runs-on: ubuntu-26.04-arm
@@ -186,16 +226,22 @@ jobs:
         with:
           ref: ${{ matrix.target.ref }}
 
+      - name: Fetch the pipeline
+        env:
+          REPOSITORY: ${{ job.workflow_repository }}
+          COMMIT: ${{ job.workflow_sha }}
+        run: git clone --quiet --depth 1 --revision "$COMMIT" "https://github.com/$REPOSITORY" "$GITHUB_WORKSPACE/../.studio-actions"
+
       - name: Connect to infrastructure
-        uses: jterrazz/studio-actions/actions/connect-infra@main
+        uses: ./../.studio-actions/actions/connect-infra
         with:
           in-environment: "true"
 
       - name: Connect to the cluster
-        uses: jterrazz/studio-actions/actions/connect-cluster@main
+        uses: ./../.studio-actions/actions/connect-cluster
 
       - name: Roll out
-        uses: jterrazz/studio-actions/actions/deploy-app@main
+        uses: ./../.studio-actions/actions/deploy-app
         with:
           image-name: ${{ inputs.image-name }}
           environment: ${{ matrix.target.env }}
@@ -220,14 +266,20 @@ jobs:
       matrix:
         target: ${{ fromJSON(needs.plan.outputs.deployments) }}
     steps:
+      - name: Fetch the pipeline
+        env:
+          REPOSITORY: ${{ job.workflow_repository }}
+          COMMIT: ${{ job.workflow_sha }}
+        run: git clone --quiet --depth 1 --revision "$COMMIT" "https://github.com/$REPOSITORY" "$GITHUB_WORKSPACE/../.studio-actions"
+
       - name: Connect to infrastructure
-        uses: jterrazz/studio-actions/actions/connect-infra@main
+        uses: ./../.studio-actions/actions/connect-infra
 
       - name: Connect to the cluster
-        uses: jterrazz/studio-actions/actions/connect-cluster@main
+        uses: ./../.studio-actions/actions/connect-cluster
 
       - name: Verify
-        uses: jterrazz/studio-actions/actions/verify-app@main
+        uses: ./../.studio-actions/actions/verify-app
         with:
           image-name: ${{ inputs.image-name }}
           environment: ${{ matrix.target.env }}
@@ -236,7 +288,7 @@ jobs:
           report: verify-${{ matrix.target.env }}
 
       - name: Prune old images
-        uses: jterrazz/studio-actions/actions/prune-images@main
+        uses: ./../.studio-actions/actions/prune-images
         with:
           image-name: ${{ inputs.image-name }}
 
@@ -248,8 +300,14 @@ jobs:
     permissions:
       contents: read
     steps:
+      - name: Fetch the pipeline
+        env:
+          REPOSITORY: ${{ job.workflow_repository }}
+          COMMIT: ${{ job.workflow_sha }}
+        run: git clone --quiet --depth 1 --revision "$COMMIT" "https://github.com/$REPOSITORY" "$GITHUB_WORKSPACE/../.studio-actions"
+
       - name: Write summary
-        uses: jterrazz/studio-actions/actions/write-summary@main
+        uses: ./../.studio-actions/actions/write-summary
         with:
           needs: ${{ toJSON(needs) }}
           image-name: ${{ inputs.image-name }}

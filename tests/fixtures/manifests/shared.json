@@ -1,5 +1,9 @@
 {
-    "metadata": { "name": "studio-intelligence" },
+    "apiVersion": "studio.jterrazz.com/v2",
+    "kind": "Application",
+    "identity": {
+        "name": "studio-alerts"
+    },
     "scope": "shared",
     "deploy": "push"
 }

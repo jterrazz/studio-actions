@@ -35,6 +35,10 @@ on:
 permissions:
   contents: write
 
+# invariant: every job fetches this workflow's own commit of studio-actions beside the workspace
+# ("Fetch the pipeline") and calls its actions from there, so the ref a caller writes after `@`
+# is the whole pipeline it runs: a branch runs the branch's actions, a commit pins them all.
+# Beside the workspace, never inside it: a caller's lint, tests and image build read their tree.
 jobs:
   check:
     name: Check
@@ -43,8 +47,14 @@ jobs:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Fetch the pipeline
+        env:
+          REPOSITORY: ${{ job.workflow_repository }}
+          COMMIT: ${{ job.workflow_sha }}
+        run: git clone --quiet --depth 1 --revision "$COMMIT" "https://github.com/$REPOSITORY" "$GITHUB_WORKSPACE/../.studio-actions"
+
       - name: Check
-        uses: jterrazz/studio-actions/actions/check@main
+        uses: ./../.studio-actions/actions/check
         with:
           node-version: ${{ inputs.node-version }}
           go-version: ${{ inputs.go-version-file == '' && inputs.go-version || '' }}

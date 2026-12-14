@@ -1,0 +1,19 @@
+apiVersion: studio.jterrazz.com/v2
+kind: Application
+
+identity:
+  name: fixture-app
+  title: Fixture app
+  description: A unit it consumes does not admit it.
+  owner: studio
+
+runtime:
+  fixture-app:
+    port: 3000
+
+connections:
+  consumes: [plan]
+
+environments:
+  prod:
+    deploy: push

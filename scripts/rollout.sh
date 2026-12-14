@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# invariant: one environment of an app rolled out: the namespace it owns, then `helm upgrade
+# --install` of its manifest.yaml through the staged manifest chart, by digest. It reads nothing
+# from the registry and holds no credential: `registry-credentials` is synced into the namespace
+# by the Infisical operator, and the app's secrets from the folder the chart derives,
+# /applications/<app>.
+# usage: rollout.sh; reads REGISTRY, IMAGE, ENVIRONMENT, TAG, MANIFEST, TIMEOUT.
+set -euo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=SCRIPTDIR/helm.sh
+source "$here/helm.sh"
+
+repo_name="${GITHUB_REPOSITORY#*/}"
+# invariant: the image is named after the app, whose name the namespace, the secrets folder and
+# the ownership policy's `studio.jterrazz.com/app` label all carry.
+app=$(yq '.identity.name' "$MANIFEST")
+if [ "$app" != "$IMAGE" ]; then
+  echo "::error file=$MANIFEST::identity.name ($app) differs from image-name ($IMAGE): the namespace, the secrets folder and the image must share the app's one name"
+  exit 1
+fi
+# invariant: <app>-<env>, or <app> for a shared app: the one name of the namespace, the release,
+# and the directory its volumes are under.
+if [ "$ENVIRONMENT" = "shared" ]; then
+  ns="$IMAGE"
+  scope_label="studio.jterrazz.com/scope: shared"
+else
+  ns="${IMAGE}-${ENVIRONMENT}"
+  scope_label="studio.jterrazz.com/environment: $ENVIRONMENT"
+fi
+echo "namespace=$ns" >> "$GITHUB_OUTPUT"
+stage="$RUNNER_TEMP/studio-stage"
+DIGEST=$(cat "$stage/digest")
+chart=$(ls "$stage"/manifest-*.tgz)
+report="$RUNNER_TEMP/studio-report/deploy-$ENVIRONMENT.json"
+mkdir -p "$RUNNER_TEMP/studio-report"
+jq -n --arg env "$ENVIRONMENT" --arg ns "$ns" --arg tag "$TAG" --arg digest "$DIGEST" \
+  '{env: $env, namespace: $ns, tag: $tag, digest: $digest, outcome: "failure"}' > "$report"
+
+# invariant: `github.repository` is the CALLING repository even through a reusable workflow,
+# which is the point: the chart stamps it on the Deployment as `studio.jterrazz.com/repository`,
+# the one place the cluster records which repository rebuilds a workload, read by
+# studio-infrastructure's `make redeploy-apps`.
+context="$RUNNER_TEMP/studio-context-$ENVIRONMENT.json"
+"$here/context.sh" "$MANIFEST" "$ENVIRONMENT" "$REGISTRY/$IMAGE@$DIGEST" "$GITHUB_REPOSITORY" > "$context"
+
+echo "image: $REGISTRY/$IMAGE@$DIGEST"
+# hazard: the namespace and its RoleBinding come BEFORE helm, and helm gets no
+# `--create-namespace`. The repository owns a namespace only through the
+# `studio.jterrazz.com/repository` label it sets when creating it, and works inside it only
+# through the RoleBinding it grants itself there; studio-infrastructure's app-deployer-ownership
+# policy enforces both.
+kubectl apply -f - <<NAMESPACE
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: $ns
+  labels:
+    studio.jterrazz.com/tier: app
+    studio.jterrazz.com/app: $IMAGE
+    $scope_label
+    studio.jterrazz.com/repository: $repo_name
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: app-namespace-admin
+  namespace: $ns
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: app-namespace-admin
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: User
+    name: github:$GITHUB_REPOSITORY
+NAMESPACE
+# invariant: the image is deployed BY DIGEST, so two environments each run what they were
+# deployed with, and a later push to any tag changes nothing until the next deploy.
+"$HELM" upgrade --install "$ns" "$chart" \
+  -f "$MANIFEST" \
+  -f "$context" \
+  -n "$ns" \
+  --history-max 3 \
+  --wait --timeout "$TIMEOUT" --rollback-on-failure
+jq '.outcome = "success"' "$report" > "$report.tmp" && mv "$report.tmp" "$report"

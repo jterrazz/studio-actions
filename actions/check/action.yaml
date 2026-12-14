@@ -1,5 +1,5 @@
 name: Check
-description: Install, then make build, lint and test (and mutation), with hadolint over the Dockerfile, recorded as a checks table
+description: Install, then make build, lint and test (and mutation), with hadolint over the Dockerfile and the app's manifest rendered by its chart, recorded as a checks table
 
 inputs:
   working-directory:
@@ -23,6 +23,9 @@ inputs:
   dockerfile:
     description: The Dockerfile hadolint reads, relative to the working directory, when it exists (empty skips it)
     default: "Dockerfile"
+  manifest:
+    description: The app's manifest, relative to the working directory, rendered with the pinned chart when it exists (empty skips it)
+    default: ".infrastructure/manifest.yaml"
   cache-paths:
     description: The paths the `.artifacts` cache keeps, one per line (empty is the working directory's `.artifacts`)
     default: ""
@@ -46,6 +49,7 @@ runs:
         WORKING_DIRECTORY: ${{ inputs.working-directory }}
         CACHE_PATHS: ${{ inputs.cache-paths }}
         DOCKERFILE: ${{ inputs.dockerfile }}
+        MANIFEST: ${{ inputs.manifest }}
         BROWSERS: ${{ inputs.browsers }}
       run: |
         set -euo pipefail
@@ -72,6 +76,7 @@ runs:
           | { grep -v /node_modules/ || true; } | sort | xargs cat 2>/dev/null | sha256sum | cut -c1-16)
         expected="Install,Build,Lint"
         if [ -n "$DOCKERFILE" ] && [ -f "$DOCKERFILE" ]; then expected="$expected,Dockerfile"; else DOCKERFILE=""; fi
+        if [ -n "$MANIFEST" ] && [ -f "$MANIFEST" ]; then expected="$expected,Manifest"; else MANIFEST=""; fi
         expected="$expected,Test,Mutation"
         playwright=""
         if [ "$BROWSERS" = "true" ]; then
@@ -96,6 +101,7 @@ runs:
           echo "bun-version-file=$bun_version_file"
           echo "lock-hash=$lock_hash"
           echo "dockerfile=$DOCKERFILE"
+          echo "manifest=$MANIFEST"
           echo "expected=$expected"
           echo "playwright=$playwright"
           echo "cache-paths<<PATHS"
@@ -214,6 +220,16 @@ runs:
       env:
         DOCKERFILE: ${{ steps.prepare.outputs.dockerfile }}
       run: exec "$GITHUB_ACTION_PATH/../../scripts/gate.sh" Dockerfile "$GITHUB_ACTION_PATH/../../scripts/hadolint.sh" "$DOCKERFILE"
+
+    # invariant: a manifest the chart refuses fails the pull request that wrote it, not the deploy
+    # that follows its merge.
+    - name: Render the manifest
+      if: steps.prepare.outputs.manifest != ''
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        MANIFEST: ${{ steps.prepare.outputs.manifest }}
+      run: exec "$GITHUB_ACTION_PATH/../../scripts/gate.sh" Manifest "$GITHUB_ACTION_PATH/../../scripts/manifest.sh" "$MANIFEST"
 
     - name: Test
       shell: bash

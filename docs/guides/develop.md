@@ -11,6 +11,9 @@ rules the layout holds to, and what has to move in step.
 | ------------------------------------------------ | ----------------------------------------------------------------------- |
 | What a check runs, installs or records           | `actions/check/action.yaml`, `scripts/{gate,install,mutation,hadolint}.sh` |
 | What a Deploy builds, and where it deploys       | `scripts/plan.mjs`                                                      |
+| Which chart the apps deploy through              | `scripts/chart.sh`: the version and the commit, together                |
+| How a manifest is judged, and what a deploy hands the chart | `scripts/manifest.sh`, `scripts/context.sh`                  |
+| How an environment is rolled out                 | `scripts/rollout.sh`, `scripts/stage.sh`                                |
 | The order and the jobs of a Deploy               | `.github/workflows/deploy-docker.yaml`                                  |
 | One step of a Deploy                             | its action: `build-image`, `scan-image`, `deploy-app`, `verify-app`, `prune-images` |
 | The summary a Deploy ends on                     | `scripts/summary.mjs`                                                   |
@@ -20,13 +23,19 @@ rules the layout holds to, and what has to move in step.
 
 ## The rules the layout holds to
 
+- **A shared workflow calls its actions from its own commit.** Each job's
+  first step, "Fetch the pipeline", clones this repository at
+  `job.workflow_sha` beside the workspace, and every action is then
+  `./../.studio-actions/actions/…`. No `@main` is written inside this
+  repository: the ref a caller pins is the whole pipeline. The clone is
+  beside the workspace, never inside it, since a caller's lint, tests and
+  image build read their whole tree.
 - **No reusable workflow calls another.** A nested call names its jobs by its
-  call path ("deploy / Check / Check") and pins the inner
-  workflow at `@main` whatever ref the outer one runs at. What every family
-  shares is a composite action.
-- **An action calls no other action of this repository.** A nested
-  `uses: jterrazz/studio-actions/actions/…@main` runs `main`'s copy even when
-  the outer action is under test at a branch. A job calls the actions it needs
+  call path ("deploy / Check / Check"). What every family shares is a
+  composite action.
+- **An action calls no other action of this repository.** A composite action
+  cannot name a sibling by a relative path, and naming it `@main` would run
+  `main`'s copy inside a branch under test. A job calls the actions it needs
   one after the other instead.
 - **An action's logic is a script.** Every non-trivial step is a file in
   `scripts/`, reached as `$GITHUB_ACTION_PATH/../../scripts/…`: the runner
@@ -34,7 +43,7 @@ rules the layout holds to, and what has to move in step.
   script is the one of the same commit. A script is what the unit tests run.
 - **An option is an input, never a skipped step.** A shared workflow's job
   lists only steps that run; the action decides inside.
-- **A pinned tool is a binary with a checksum** (Trivy, hadolint, actionlint),
+- **A pinned tool is a binary with a checksum** (Trivy, hadolint, actionlint, helm),
   and an action from the marketplace is pinned by commit, which Renovate
   moves.
 - **A job hands its facts on as a report artifact**, a JSON file the Summary
@@ -47,6 +56,11 @@ rules the layout holds to, and what has to move in step.
   renamed in the other two.
 - The summary's format is pinned by `tests/summary.test.mjs`; a change to the
   renderer changes those assertions on purpose.
+- `scripts/chart.sh` names a version and a commit of `studio-infrastructure`
+  that holds it; one moves with the other, and the run's first step fails
+  when they disagree.
+- `scripts/helm.sh` names a version and its checksums; Renovate moves the
+  version, the checksums follow by hand.
 
 ## The comment a step earns
 

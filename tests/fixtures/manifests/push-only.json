@@ -1,6 +1,12 @@
 {
-    "metadata": { "name": "jterrazz-web" },
+    "apiVersion": "studio.jterrazz.com/v2",
+    "kind": "Application",
+    "identity": {
+        "name": "jterrazz-web"
+    },
     "environments": {
-        "prod": { "deploy": "push" }
+        "prod": {
+            "deploy": "push"
+        }
     }
 }

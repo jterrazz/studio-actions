@@ -12,9 +12,11 @@ a `Makefile` with `build`, `lint` and `test`: that make interface is the
 whole contract on the caller's side, whatever its toolchain.
 
 `self-test.yaml` is this repository's own workflow: it runs `make lint`, the
-unit tests, and every action by its `./` path on fixtures, so a change is
-proven before `@main` reaches every caller. Callers pin the branch, not a
-tag: there is no version to bump and no release to cut.
+unit tests, every action by its `./` path on fixtures and the shared Check
+workflow itself, so a change is proven before `@main` reaches every caller.
+Callers pin the branch, not a tag: there is no version to bump and no
+release to cut. A shared workflow runs the actions of its own commit, so
+whatever ref a caller writes is the whole pipeline it gets.
 
 ## Where to read
 
@@ -28,4 +30,5 @@ tag: there is no version to bump and no release to cut.
 | Which secrets, and where do they come from?                 | [docs/reference/secrets.md](docs/reference/secrets.md)           |
 
 The chart a Deploy deploys through, and the manifest an app owns, are
-`studio-infrastructure`'s documentation, not this repository's.
+`studio-infrastructure`'s documentation, not this repository's; the one fact
+held here is which chart the apps deploy through (`scripts/chart.sh`).

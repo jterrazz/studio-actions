@@ -1,14 +1,14 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Weekly, reviewed by hand: every action this repository calls is pinned by digest, and the helm the app deploy installs follows its releases.",
+  "description": "Weekly, reviewed by hand: every action this repository calls is pinned by digest, and the helm that renders and installs every app's manifest follows its releases; its checksums in scripts/helm.sh move by hand with it.",
   "extends": ["config:recommended", "schedule:weekly", "helpers:pinGitHubActionDigests"],
   "automerge": false,
   "customManagers": [
     {
       "customType": "regex",
-      "description": "The helm deploy-app installs for every app deploy.",
-      "managerFilePatterns": ["/^actions/deploy-app/action\\.yaml$/"],
-      "matchStrings": ["version: \"(?<currentValue>v[0-9.]+)\""],
+      "description": "The helm scripts/helm.sh installs, for the manifest gate and every app deploy.",
+      "managerFilePatterns": ["/^scripts/helm\\.sh$/"],
+      "matchStrings": ["helm_version=\"(?<currentValue>v[0-9.]+)\""],
       "depNameTemplate": "helm/helm",
       "datasourceTemplate": "github-releases"
     }

@@ -24,7 +24,7 @@ and what a repository carries to call them.
 | Page                              | Holds                                                                         |
 | --------------------------------- | ----------------------------------------------------------------------------- |
 | [naming.md](reference/naming.md)  | The naming rule of each level, from the workflow file to the step             |
-| [secrets.md](reference/secrets.md) | Why a caller stores no secret: each service takes the job's GitHub OIDC token |
+| [secrets.md](reference/secrets.md) | Why a caller stores no secret: each service takes the job's GitHub OIDC token, and what that trust still leaves open |
 
 This repository ships nothing of its own, so it carries no `guides/release.md`
 and no `start/` tutorial: [architecture.md](concepts/architecture.md) names

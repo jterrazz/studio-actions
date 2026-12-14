@@ -1,7 +1,15 @@
 {
-    "metadata": { "name": "signews-api" },
+    "apiVersion": "studio.jterrazz.com/v2",
+    "kind": "Application",
+    "identity": {
+        "name": "signews-api"
+    },
     "environments": {
-        "staging": { "deploy": "push" },
-        "prod": { "deploy": "release" }
+        "staging": {
+            "deploy": "push"
+        },
+        "prod": {
+            "deploy": "release"
+        }
     }
 }

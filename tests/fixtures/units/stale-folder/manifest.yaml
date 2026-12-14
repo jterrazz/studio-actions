@@ -1,0 +1,16 @@
+apiVersion: studio.jterrazz.com/v2
+kind: Application
+
+identity:
+  name: fixture-app
+  title: Fixture app
+  description: A dashboard left in the folder the first contract read.
+  owner: studio
+
+runtime:
+  fixture-app:
+    port: 3000
+
+environments:
+  prod:
+    deploy: push

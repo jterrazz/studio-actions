@@ -1,8 +1,8 @@
 name: Self-test
 
-# invariant: every action here is called by its `./` path, so a change is proven at this commit,
-# before `@main` hands it to every repository. The reusable workflows reach their actions at
-# `@main` and cannot be run this way; what they would run is what these jobs prove.
+# invariant: every action here is called by its `./` path, and the shared Check workflow by its
+# own, so a change is proven at this commit before `@main` hands it to every repository. A Deploy
+# needs an identity only a caller holds: its jobs are proven by their parts here.
 on:
   push:
   pull_request:
@@ -51,7 +51,7 @@ jobs:
           echo "${SHA256}  $RUNNER_TEMP/$archive" | sha256sum --check --quiet
           tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" actionlint
           "$RUNNER_TEMP/actionlint" -shellcheck= .github/workflows/*.yaml
-          shellcheck -x -P SCRIPTDIR scripts/*.sh
+          shellcheck -x -P SCRIPTDIR scripts/*.sh tests/*.sh
 
       - name: Test the scripts
         run: node --test tests/*.test.mjs
@@ -71,12 +71,54 @@ jobs:
           set -euo pipefail
           envs=$(jq -r '[.[].env] | join(",")' <<< "$DEPLOYMENTS")
           echo "planned: $envs"
-          # value: a `v*` tag deploys the release environment; every other event here (a push to a
-          # branch, a pull request's merge ref, a dispatch) deploys the push one.
+          # value: a `v*` tag deploys the release environment and the default branch the push one;
+          # every other ref here (a branch, a pull request's merge ref) deploys nothing.
           case "$REF" in
             refs/tags/v*) test "$envs" = "prod" ;;
-            *) test "$envs" = "staging" ;;
+            refs/heads/main) test "$envs" = "staging" ;;
+            *) test "$envs" = "" ;;
           esac
+
+  manifest:
+    name: Manifest · fixtures
+    runs-on: ubuntu-26.04-arm
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Render a fixture manifest
+        uses: ./actions/render-manifest
+        with:
+          manifest: tests/fixtures/projects/passing/.infrastructure/manifest.yaml
+          app: fixture-app
+
+      # invariant: the same gate on every fixture: what the render must hold, and each refused
+      # unit refused in words that name its fault.
+      - name: Test the gate
+        run: tests/manifests.sh
+
+      # invariant: what a deploy hands the chart is what the gate rendered with: the same script,
+      # here with a real digest's shape.
+      - name: Assert the deploy context
+        run: |
+          set -euo pipefail
+          scripts/context.sh tests/fixtures/projects/passing/.infrastructure/manifest.yaml prod \
+            "registry.internal.jterrazz.com/fixture-app@sha256:$(printf 'a%.0s' {1..64})" jterrazz/fixture-app > "$RUNNER_TEMP/context.json"
+          jq -e '.context | .environment == "prod" and .repository == "jterrazz/fixture-app"
+            and (.observability.dashboards | keys) == ["service"]
+            and (.observability.alerts | keys) == ["fixture-app"]
+            and (.files | keys) == ["upstream/settings.json"]' "$RUNNER_TEMP/context.json"
+
+  # invariant: the shared Check workflow itself, at this commit: it fetches its own pipeline
+  # beside the workspace and runs the check from there, as it does in a caller.
+  workflow:
+    name: Workflow
+    uses: ./.github/workflows/check.yaml
+    with:
+      working-directory: tests/fixtures/projects/passing
+      node-version: ""
+      dockerfile: ""
+      mutation: false
 
   check-passing:
     name: Check · passing fixture
@@ -99,7 +141,7 @@ jobs:
           set -euo pipefail
           report="$RUNNER_TEMP/studio-check/check.json"
           jq . "$report"
-          jq -e '[.gates[] | [.name, .outcome]] == [["Install","off"],["Build","success"],["Lint","success"],["Dockerfile","success"],["Test","success"],["Mutation","success"]]' "$report"
+          jq -e '[.gates[] | [.name, .outcome]] == [["Install","off"],["Build","success"],["Lint","success"],["Dockerfile","success"],["Manifest","success"],["Test","success"],["Mutation","success"]]' "$report"
           jq -e '.gates[] | select(.name == "Dockerfile") | .note | test("warning")' "$report"
 
   check-failing:
