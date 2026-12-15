@@ -2,16 +2,21 @@
 
 A change is proven here, at its own commit, before `@main` hands it to every
 repository. `.github/workflows/self-test.yaml` (Self-test) runs on every
-push and pull request, and calls each action by its `./` path, so what runs
-is the change itself, not `main`'s copy.
+push and pull request, and calls each action by its `./` path and the shared
+Check workflow by its own, so what runs is the change itself, not `main`'s
+copy.
 
 ## What Self-test proves
 
 | Job                              | Proves                                                                                                         |
 | -------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | Docs                             | `make lint`: the manual's layout, prose and links, every comment's kind, the names and the secrets             |
-| Scripts                          | actionlint over the workflows, shellcheck over `scripts/`, the unit tests, and `plan-deploy` on a fixture manifest |
-| Check · passing fixture          | `actions/check` on `tests/fixtures/projects/passing`: every pass recorded green, hadolint's warning as a note, mutation run |
+| Scripts                          | actionlint over the workflows, shellcheck over `scripts/` and `tests/`, the unit tests, and `plan-deploy` on a fixture manifest |
+| Manifest · fixtures              | `tests/chart.sh`: the pinned commit packages to the pinned digest, and Build's check takes the honest archive only, a file planted at any depth, changed or missing, a link and a path leaving the chart refused; `render-manifest` on the passing fixture's manifest; `tests/manifests.sh`: its dashboard, rule group and `files` source are in the render, and every unit of `tests/fixtures/units/` is refused in words that name its fault; the deploy context `scripts/context.sh` writes |
+| Deploy · dry run                 | `deploy-docker.yaml` itself, loaded whole at this commit, the `legacy` job's nested call to `legacy/spwn-web` included, on a fixture whose one environment deploys on a tag: Plan renders and plans nothing, Check runs this repository's `make build`, `lint` and `test` |
+| Expect the dry Deploy to deploy nothing | read from the run's jobs: Plan and Check passed, `Deploy (v1)` skipped, and no Build, Scan, Deploy or Verify ran |
+| Workflow / Check                 | the shared `check.yaml` itself, called at this commit: it fetches its own pipeline beside the workspace and runs the check, Manifest pass included, as it does in a caller |
+| Check · passing fixture          | `actions/check` on `tests/fixtures/projects/passing`: every pass recorded green, hadolint's warning as a note, the manifest rendered, mutation run |
 | Check · failing fixture          | the same action on a project whose lint fails: the report names Lint failed, with the passes the toolchain's verdict line lists, and the passes after it not run |
 | Expect the failing fixture to fail | the failing fixture's Check step really failed, read from its outcome, while its job stays green            |
 | Scan · known-vulnerable image    | `scan-image` on an image holding lodash 4.17.11 (a critical with a fix): reporting warns and passes, enforcing fails, a `.trivyignore.yaml` exception lets it through |
@@ -31,14 +36,16 @@ cover the two scripts whose output is a decision:
   run, a superseded Verify, plus the checks report the action writes.
 
 Run them on a laptop with `make test`; `make lint` needs
-Node alone.
+Node alone. The Manifest gate runs there too, with a helm and a scratch
+directory named: `HELM=$(command -v helm) RUNNER_TEMP=$(mktemp -d) tests/manifests.sh`.
 
 ## What Self-test cannot prove
 
-A shared workflow reaches its actions at `@main`, and a Deploy needs the
-tailnet, the registry and the cluster, which only a caller's identity is
-trusted with. So the jobs of `deploy-docker.yaml` are proven by their parts
-here, and as a whole by a real run:
+A Deploy needs the tailnet, the registry and the cluster, which only a
+caller's identity is trusted with, on `main` or a `v*` tag. So the jobs of
+`deploy-docker.yaml` that connect are proven by their parts here, the
+workflow as a whole by the dry run (it loads, plans and checks), and a
+deploy by a real run:
 
 1. Land the action change with its Self-test green.
 2. Run one app's Deploy by hand, `gh workflow run deploy.yaml -R jterrazz/<app>`,
@@ -48,11 +55,14 @@ here, and as a whole by a real run:
 
 A change to a shared workflow's own YAML (its jobs, needs, matrix or
 concurrency) is checked by actionlint here and executed only in a caller.
-Pointing one caller's `uses:` at a branch instead of `@main` runs the
-workflow before `main` has it, with its actions still at `@main`.
+Pointing one caller's `uses:` at a branch instead of `@main` runs the whole
+pipeline of that branch, its actions and scripts included, before `main` has
+it: a pull request's Check proves a branch that way, and a Deploy from the
+caller's `main` proves the rest.
 
 ## The cost of being wrong
 
 Every caller references `@main`. A broken shared workflow lands on every
-repository's next run at once, with no version to pin back to: revert the
-commit, and the next run of each caller is healed.
+repository's next run at once: revert the commit, and the next run of each
+caller is healed. A caller that cannot wait writes the last good commit
+after `@`, which pins every action with it.

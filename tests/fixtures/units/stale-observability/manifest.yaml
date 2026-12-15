@@ -1,0 +1,16 @@
+apiVersion: studio.jterrazz.com/v2
+kind: Application
+
+identity:
+  name: fixture-app
+  title: Fixture app
+  description: Its dashboards are still under telemetry/'s former name.
+  owner: studio
+
+runtime:
+  fixture-app:
+    port: 3000
+
+environments:
+  prod:
+    deploy: push

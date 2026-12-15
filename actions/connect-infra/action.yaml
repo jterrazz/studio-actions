@@ -47,6 +47,15 @@ inputs:
   tailscale-environment-audience:
     description: Audience of the Tailscale trust credential for GitHub environments (not a secret)
     default: "api.tailscale.com/TV53vwCkzz11CNTRL-kQfm637zta11CNTRL"
+  # hazard: the environment credential trusts `...:environment:*`, any environment of any
+  # repository of the account on any branch, and a job naming a missing environment creates it
+  # with no branch policy; with `tag:ci` such a job reaches everything CI reaches (the registry
+  # and every tailnet-only route on 443, the node's SSH). A Deploy job needs the API server alone
+  # (6443): once the tailnet policy holds a `tag:ci-deploy` limited to it, and this credential
+  # may only take that tag, this default becomes `tag:ci-deploy` (docs/reference/secrets.md).
+  tailscale-environment-tag:
+    description: The tailnet tag a job in a GitHub environment joins as
+    default: "tag:ci"
 
 runs:
   using: composite
@@ -82,11 +91,14 @@ runs:
         IN_ENVIRONMENT: ${{ inputs.in-environment }}
         ENVIRONMENT_ID: ${{ inputs.tailscale-environment-client-id }}
         ENVIRONMENT_AUDIENCE: ${{ inputs.tailscale-environment-audience }}
+        ENVIRONMENT_TAG: ${{ inputs.tailscale-environment-tag }}
       run: |
         set -euo pipefail
+        echo "tags=tag:ci" >> "$GITHUB_OUTPUT"
         if [ "$IN_ENVIRONMENT" = "true" ]; then
           echo "client-id=$ENVIRONMENT_ID" >> "$GITHUB_OUTPUT"
           echo "audience=$ENVIRONMENT_AUDIENCE" >> "$GITHUB_OUTPUT"
+          echo "tags=$ENVIRONMENT_TAG" >> "$GITHUB_OUTPUT"
         elif [[ "$REF" == refs/tags/v* ]]; then
           if [ -z "$RELEASE_ID" ] || [ -z "$RELEASE_AUDIENCE" ]; then
             echo "::error::no Tailscale trust credential for v* tags: set tailscale-release-client-id and tailscale-release-audience"
@@ -104,7 +116,7 @@ runs:
       with:
         oauth-client-id: ${{ steps.tailscale.outputs.client-id }}
         audience: ${{ steps.tailscale.outputs.audience }}
-        tags: tag:ci
+        tags: ${{ steps.tailscale.outputs.tags }}
 
     # hazard: the registry's name is a public CNAME to the node's tailnet name
     # (<node>.<tailnet>.ts.net), and only MagicDNS answers that target. After

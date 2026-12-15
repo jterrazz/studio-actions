@@ -1,0 +1,21 @@
+apiVersion: studio.jterrazz.com/v2
+kind: Application
+
+identity:
+  name: fixture-app
+  title: Fixture app
+  description: A manifest that writes the deployer's context, to read another app's secrets folder.
+  owner: studio
+
+runtime:
+  fixture-app:
+    port: 3000
+    secrets: [API_KEY]
+
+environments:
+  prod:
+    deploy: push
+
+context:
+  secretsPathOverrides:
+    /applications/fixture-app: /signews-api

@@ -1,0 +1,18 @@
+apiVersion: studio.jterrazz.com/v2
+kind: Application
+
+identity:
+  name: fixture-app
+  title: Fixture app
+  description: A key the schema does not know.
+  owner: studio
+
+runtime:
+  fixture-app:
+    port: 3000
+    ingress:
+      - host: fixture.jterrazz.com
+
+environments:
+  prod:
+    deploy: push

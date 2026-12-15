@@ -1,6 +1,6 @@
 {
     "image": "signews-api",
-    "manifest": ".infrastructure/application.yaml",
+    "manifest": ".infrastructure/manifest.yaml",
     "event": "push",
     "ref": "refs/heads/main",
     "refName": "main",

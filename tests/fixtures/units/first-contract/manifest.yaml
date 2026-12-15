@@ -1,0 +1,12 @@
+apiVersion: studio.jterrazz.com/v1
+kind: Application
+
+metadata:
+  name: fixture-app
+
+spec:
+  port: 3000
+
+environments:
+  prod:
+    deploy: push

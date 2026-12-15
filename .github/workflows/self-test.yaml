@@ -1,8 +1,8 @@
 name: Self-test
 
-# invariant: every action here is called by its `./` path, so a change is proven at this commit,
-# before `@main` hands it to every repository. The reusable workflows reach their actions at
-# `@main` and cannot be run this way; what they would run is what these jobs prove.
+# invariant: every action here is called by its `./` path, and the shared Check workflow by its
+# own, so a change is proven at this commit before `@main` hands it to every repository. A Deploy
+# needs an identity only a caller holds: its jobs are proven by their parts here.
 on:
   push:
   pull_request:
@@ -51,7 +51,7 @@ jobs:
           echo "${SHA256}  $RUNNER_TEMP/$archive" | sha256sum --check --quiet
           tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" actionlint
           "$RUNNER_TEMP/actionlint" -shellcheck= .github/workflows/*.yaml
-          shellcheck -x -P SCRIPTDIR scripts/*.sh
+          shellcheck -x -P SCRIPTDIR scripts/*.sh tests/*.sh
 
       - name: Test the scripts
         run: node --test tests/*.test.mjs
@@ -71,12 +71,102 @@ jobs:
           set -euo pipefail
           envs=$(jq -r '[.[].env] | join(",")' <<< "$DEPLOYMENTS")
           echo "planned: $envs"
-          # value: a `v*` tag deploys the release environment; every other event here (a push to a
-          # branch, a pull request's merge ref, a dispatch) deploys the push one.
+          # value: a `v*` tag deploys the release environment and the default branch the push one;
+          # every other ref here (a branch, a pull request's merge ref) deploys nothing.
           case "$REF" in
             refs/tags/v*) test "$envs" = "prod" ;;
-            *) test "$envs" = "staging" ;;
+            refs/heads/main) test "$envs" = "staging" ;;
+            *) test "$envs" = "" ;;
           esac
+
+  manifest:
+    name: Manifest · fixtures
+    runs-on: ubuntu-26.04-arm
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Render a fixture manifest
+        uses: ./actions/render-manifest
+        with:
+          manifest: tests/fixtures/projects/passing/.infrastructure/manifest.yaml
+          app: fixture-app
+
+      # invariant: the same gate on every fixture: what the render must hold, and each refused
+      # unit refused in words that name its fault.
+      - name: Test the gate
+        run: tests/manifests.sh
+
+      # invariant: the check Build runs on the chart it pulls from the registry, on archives built
+      # here: the honest one taken, a planted, changed or missing file refused at any depth.
+      - name: Test the chart verification
+        run: tests/chart.sh
+
+      # invariant: what a deploy hands the chart is what the gate rendered with: the same script,
+      # here with a real digest's shape.
+      - name: Assert the deploy context
+        run: |
+          set -euo pipefail
+          scripts/context.sh tests/fixtures/projects/passing/.infrastructure/manifest.yaml prod \
+            "registry.internal.jterrazz.com/fixture-app@sha256:$(printf 'a%.0s' {1..64})" jterrazz/fixture-app > "$RUNNER_TEMP/context.json"
+          jq -e '.context | .environment == "prod" and .repository == "jterrazz/fixture-app"
+            and (.telemetry.dashboards | keys) == ["service"]
+            and (.telemetry.alerts | keys) == ["fixture-app"]
+            and (.files | keys) == ["upstream/settings.json"]' "$RUNNER_TEMP/context.json"
+
+  # invariant: the shared Check workflow itself, at this commit: it fetches its own pipeline
+  # beside the workspace and runs the check from there, as it does in a caller.
+  workflow:
+    name: Workflow
+    uses: ./.github/workflows/check.yaml
+    with:
+      working-directory: tests/fixtures/projects/passing
+      node-version: ""
+      dockerfile: ""
+      mutation: false
+
+  # invariant: the Deploy workflow the apps call, loaded whole at this commit: GitHub checks every
+  # job's inputs and permissions when it loads the file, the `legacy` job and its nested call to
+  # legacy/spwn-web included, so a fault there is red here before an app's Deploy, or spwn-web's,
+  # meets it. A dry run: the fixture's one environment deploys on a `v*` tag, so Plan renders the
+  # manifest and plans nothing, Check runs this repository's make interface, and every job that
+  # would build or deploy skips.
+  # hazard: never on a tag: a `v*` tag would plan the fixture's release environment for real.
+  deploy:
+    name: Deploy · dry run
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/deploy-docker.yaml
+    with:
+      image-name: fixture-app
+      manifest: tests/fixtures/projects/passing/.infrastructure/release-only.yaml
+      dockerfile: ""
+
+  # invariant: what the dry run did, read from the run's own jobs: Plan and Check passed, the v1
+  # Deploy skipped (this is not spwn-web), and nothing built, scanned, deployed or verified.
+  deploy-assert:
+    name: Expect the dry Deploy to deploy nothing
+    needs: deploy
+    runs-on: ubuntu-26.04-arm
+    permissions:
+      actions: read
+    steps:
+      - name: Assert the jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          RUN: ${{ github.run_id }}
+          ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$REPOSITORY/actions/runs/$RUN/attempts/$ATTEMPT/jobs?per_page=100" \
+            --jq '[.jobs[] | select(.name | startswith("Deploy · dry run / ")) | {name: (.name | sub("^Deploy · dry run / "; "")), conclusion}]' > "$RUNNER_TEMP/jobs.json"
+          jq . "$RUNNER_TEMP/jobs.json"
+          jq -e 'map(select(.name == "Plan" or .name == "Check")) | length == 2 and all(.conclusion == "success")' "$RUNNER_TEMP/jobs.json"
+          jq -e 'map(select(.name == "Deploy (v1)")) | length == 1 and all(.conclusion == "skipped")' "$RUNNER_TEMP/jobs.json"
+          jq -e 'map(select(.name | test("^(Build|Scan|Deploy|Verify) "))) | all(.conclusion == "skipped")' "$RUNNER_TEMP/jobs.json"
 
   check-passing:
     name: Check · passing fixture
@@ -99,7 +189,7 @@ jobs:
           set -euo pipefail
           report="$RUNNER_TEMP/studio-check/check.json"
           jq . "$report"
-          jq -e '[.gates[] | [.name, .outcome]] == [["Install","off"],["Build","success"],["Lint","success"],["Dockerfile","success"],["Test","success"],["Mutation","success"]]' "$report"
+          jq -e '[.gates[] | [.name, .outcome]] == [["Install","off"],["Build","success"],["Lint","success"],["Dockerfile","success"],["Manifest","success"],["Test","success"],["Mutation","success"]]' "$report"
           jq -e '.gates[] | select(.name == "Dockerfile") | .note | test("warning")' "$report"
 
   check-failing:

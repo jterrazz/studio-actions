@@ -12,11 +12,13 @@ and a `Makefile` exposing `build`, `lint` and `test`, and inherits the
 pipeline.
 
 Callers reference `@main`, so a change here lands on every repository's next
-run. The shared workflows are `check`, `deploy-docker`, `publish-npm` and
-`publish-go`; the composite actions are `check`, `plan-deploy`,
-`connect-infra`, `connect-cluster`, `build-image`, `scan-image`,
-`deploy-app`, `verify-app`, `prune-images`, `write-summary`,
-`cache-artifacts` and `resolve-mutation-range`.
+run; the ref after `@` is the whole pipeline, so a branch or a commit there
+runs that one's actions. The shared workflows are `check`, `deploy-docker`,
+`publish-npm` and `publish-go`; the composite actions are `check`,
+`render-manifest`, `plan-deploy`, `connect-infra`, `connect-cluster`,
+`build-image`, `scan-image`, `stage-deploy`, `deploy-app`, `verify-app`,
+`prune-images`, `write-summary`, `cache-artifacts` and
+`resolve-mutation-range`.
 
 ## Where to read
 
@@ -31,7 +33,7 @@ repository.
 | Proving a change before a consumer feels it                           | `docs/guides/test.md`              |
 | Setting a repository up: the files per family                         | `docs/guides/wire-a-repository.md` |
 | Why a caller stores no secret (GitHub OIDC)                           | `docs/reference/secrets.md`        |
-| The `application.yaml` schema a Docker app owns                       | [the deploy contract](https://github.com/jterrazz/studio-infrastructure/blob/main/docs/reference/deploy-contract.md), in `studio-infrastructure` |
+| The `manifest.yaml` a Docker app owns, and what each section renders   | [the manifest chart](https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/charts/manifest/README.md), in `studio-infrastructure` |
 
 ## Always
 

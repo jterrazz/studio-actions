@@ -1,8 +1,16 @@
 {
-    "metadata": { "name": "broken" },
+    "apiVersion": "studio.jterrazz.com/v2",
+    "kind": "Application",
+    "identity": {
+        "name": "broken"
+    },
     "environments": {
-        "staging": { "deploy": "push" },
-        "prod": { "deploy": "always" },
+        "staging": {
+            "deploy": "push"
+        },
+        "prod": {
+            "deploy": "always"
+        },
         "preview": {}
     }
 }

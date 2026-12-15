@@ -27,6 +27,14 @@ on:
         description: The Dockerfile hadolint reads when it exists
         default: "Dockerfile"
         type: string
+      manifest:
+        description: The app's manifest, rendered with the pinned chart when it exists
+        default: ".infrastructure/manifest.yaml"
+        type: string
+      working-directory:
+        description: The project's directory, where its Makefile is
+        default: "."
+        type: string
 
 # invariant: a newer run cancels the one it makes useless, and only that one: a pull request's,
 # whose next run gates the same base, or a push to a branch other than the default. A push to the
@@ -37,6 +45,10 @@ concurrency:
   group: check-${{ (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_name != github.event.repository.default_branch)) && format('{0}-{1}', github.workflow, github.ref) || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_name != github.event.repository.default_branch) }}
 
+# invariant: every job fetches this workflow's own commit of studio-actions beside the workspace
+# ("Fetch the pipeline") and calls its actions from there, so the ref a caller writes after `@`
+# is the whole pipeline it runs: a branch runs the branch's actions, a commit pins them all.
+# Beside the workspace, never inside it: a caller's lint, tests and image build read their tree.
 jobs:
   check:
     name: Check
@@ -49,8 +61,14 @@ jobs:
           # the pull request started from; every other run needs the one commit.
           fetch-depth: ${{ inputs.mutation && (github.event_name == 'push' || github.event_name == 'pull_request') && '0' || '1' }}
 
+      - name: Fetch the pipeline
+        env:
+          REPOSITORY: ${{ job.workflow_repository }}
+          COMMIT: ${{ job.workflow_sha }}
+        run: git clone --quiet --depth 1 --revision "$COMMIT" "https://github.com/$REPOSITORY" "$GITHUB_WORKSPACE/../.studio-actions"
+
       - name: Check
-        uses: jterrazz/studio-actions/actions/check@main
+        uses: ./../.studio-actions/actions/check
         with:
           node-version: ${{ inputs.node-version }}
           go-version: ${{ inputs.go-version }}
@@ -58,3 +76,5 @@ jobs:
           browsers: ${{ inputs.browsers }}
           mutation: ${{ inputs.mutation }}
           dockerfile: ${{ inputs.dockerfile }}
+          manifest: ${{ inputs.manifest }}
+          working-directory: ${{ inputs.working-directory }}

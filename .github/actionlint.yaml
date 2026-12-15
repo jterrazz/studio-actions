@@ -1,3 +1,10 @@
 self-hosted-runner:
   # outside: a GitHub-hosted label newer than the actionlint release that judges it.
   labels: [ubuntu-26.04-arm]
+
+paths:
+  .github/workflows/*.yaml:
+    ignore:
+      # outside: the job context of a called workflow (its own repository and commit) is newer
+      # than the actionlint release that judges it; Self-test runs a workflow that reads both.
+      - 'property "workflow_(repository|sha)" is not defined in object type'

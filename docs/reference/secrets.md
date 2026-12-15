@@ -28,10 +28,40 @@ no registry account: Build stages the chart and the digest for it. The
 cluster reads the token's `ref` and owner, not its subject, so it admits the
 job as before.
 
+## What the trust still leaves open
+
+Three things are wider than a deploy needs. Each closes outside this
+repository, and the last step of each is a line here.
+
+- **The environment credential admits any environment.** Its subject is
+  `…:environment:*`: a job of any repository of the account, on any branch,
+  that names an environment with no branch policy (or a missing one, which
+  GitHub creates without one) joins the tailnet as `tag:ci`. A Deploy job
+  needs the API server alone. Closing it: a `tag:ci-deploy` in the tailnet
+  policy, allowed to reach port 6443 of the node and nothing else; the
+  environment credential allowed to take that tag only; then
+  `tailscale-environment-tag` in `actions/connect-infra` becomes
+  `tag:ci-deploy`.
+- **Every repository pushes with one registry account.** It may write any
+  image and any chart. A chart is therefore taken for its content
+  (`scripts/stage.sh`, its digest over every file against the pin), never
+  for its tag. An image has no such check: one
+  account per repository, each limited to its own `<app>/**`, with the
+  platform's account alone on `charts/**`, is the registry's configuration
+  and Infisical's (one identity and one folder per repository, since a
+  shared identity reads every folder); `connect-infra` then reads the
+  repository's own.
+- **Every repository of the account is trusted.** The subjects are
+  `repo:jterrazz@18480834/*`: a repository created tomorrow deploys from its
+  `main`. Narrowing it is a list of repositories in each service's trust
+  (Infisical's identity, the Tailscale credentials, the apiserver's rule),
+  held where those are configured.
+
 `registry-credentials`, the pull secret a pod mounts, is never handed to the
 chart: the Infisical operator syncs it into the namespace. What an app's own
-runtime secrets are, and where they live (`/<app>` in project
-`studio-infrastructure`), is `studio-infrastructure`'s deploy contract.
+runtime secrets are, and where they live (`/applications/<app>` in project
+`studio-infrastructure`, derived by the chart from the app's name), is
+`studio-infrastructure`'s [manifest chart](https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/charts/manifest/README.md).
 
 `publish-npm.yaml` hands `npm publish` no token either: its publish job grants
 `id-token: write`, which provenance signs with and npm's trusted publishing

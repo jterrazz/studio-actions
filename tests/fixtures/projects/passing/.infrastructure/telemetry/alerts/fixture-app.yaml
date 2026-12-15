@@ -1,0 +1,53 @@
+# invariant: one Grafana rule group, as an app ships it beside its manifest.
+apiVersion: 1
+groups:
+    - orgId: 1
+      name: fixture-app
+      folder: fixture-app
+      interval: 1m
+      rules:
+          - uid: fixture-app-eventloop-lag
+            title: fixture-app event-loop lag high
+            condition: C
+            for: 5m
+            noDataState: OK
+            labels:
+                severity: warning
+            annotations:
+                summary: >-
+                    fixture-app {{ $labels.deployment_environment }} event-loop p99
+                    lag > 1s for 5m: in-process work is starving request handling
+                    (the 2026-07 outage class).
+                value: 'p99 {{ humanize $values.B.Value }} ms (alert over 1000 ms)'
+                __dashboardUid__: fixture-app-service
+                __panelId__: '7'
+            data:
+                - refId: A
+                  relativeTimeRange:
+                      from: 600
+                      to: 0
+                  datasourceUid: victoria-metrics
+                  model:
+                      refId: A
+                      expr: 'nodejs_eventloop_lag_ms{job="fixture-app", stat="p99"}'
+                      instant: false
+                      range: true
+                      intervalMs: 60000
+                      maxDataPoints: 43200
+                - refId: B
+                  datasourceUid: __expr__
+                  model:
+                      refId: B
+                      type: reduce
+                      expression: A
+                      reducer: last
+                - refId: C
+                  datasourceUid: __expr__
+                  model:
+                      refId: C
+                      type: threshold
+                      expression: B
+                      conditions:
+                          - evaluator:
+                                type: gt
+                                params: [1000]
