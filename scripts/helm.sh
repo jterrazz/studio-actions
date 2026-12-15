@@ -5,10 +5,10 @@
 # https://get.helm.sh/helm-<version>-linux-<arch>.tar.gz.sha256sum, and Self-test is red until they do.
 # Sourced: it defines HELM, the binary's path. A machine that is no runner names its own first.
 if [ -x "${HELM:-}" ]; then return 0; fi
-helm_version="v4.3.1"
+helm_version="v4.3.3"
 case "$(uname -m)" in
-  aarch64 | arm64) helm_arch=arm64 helm_sha256="8cf8f66ecbc252ac8f7f06cca68aba88508ddfde3a6a34feb1678ad1694b4f88" ;;
-  *) helm_arch=amd64 helm_sha256="0403a88ae20913d11b10a2467b50087721fea7581736da6b9d3992f5357fe54b" ;;
+  aarch64 | arm64) helm_arch=arm64 helm_sha256="4df87b2eb63600185b960efb3eb16524e4cc50a0165555943639fae4ca462637" ;;
+  *) helm_arch=amd64 helm_sha256="6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656" ;;
 esac
 HELM="$RUNNER_TEMP/helm-$helm_version/linux-$helm_arch/helm"
 if [ ! -x "$HELM" ]; then

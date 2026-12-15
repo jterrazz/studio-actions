@@ -43,8 +43,8 @@ runs:
     - name: Install Trivy
       shell: bash
       env:
-        VERSION: "0.75.0"
-        SHA256: "a1ee9f6ffb7d112b64ff726a2a0717c21175c1114361391f4a132956751a13b3"
+        VERSION: "0.77.0"
+        SHA256: "fd74c0251b136a68532f1cdbe38c3a52c2da1b4f11b0b81f643babfbc36ca595"
       run: |
         set -euo pipefail
         archive="trivy_${VERSION}_Linux-ARM64.tar.gz"
