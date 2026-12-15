@@ -1,0 +1,318 @@
+name: Deploy
+
+on:
+  workflow_call:
+    inputs:
+      image-name:
+        description: The app's name, which is its image's (without registry prefix); must be the manifest's identity.name
+        required: true
+        type: string
+      node-version:
+        description: Node.js version for the checks (empty skips it)
+        default: "24"
+        type: string
+      browsers:
+        description: Provision Playwright chromium before Test
+        default: false
+        type: boolean
+      mutation:
+        description: Run the Makefile's `mutation` target in Check, for an app whose push to main is its release
+        default: false
+        type: boolean
+      timeout:
+        description: Helm deploy timeout (5m covers cert-manager on a first deploy; see actions/deploy-app)
+        default: "5m"
+        type: string
+      manifest:
+        description: Path to the app's manifest; its dashboards and alert rules are in telemetry/ beside it
+        default: ".infrastructure/manifest.yaml"
+        type: string
+      dockerfile:
+        description: Path to the Dockerfile
+        default: "Dockerfile"
+        type: string
+      grants:
+        description: A stand-in for studio-infrastructure's policy/applications.yaml, whose hosts each routed host is checked against, relative to the workspace (the self-test's fixtures alone; empty reads its main)
+        default: ""
+        type: string
+
+env:
+  REGISTRY: registry.internal.jterrazz.com
+
+# invariant: Plan → (Check ‖ Build) → Scan → Deploy · <env> → Verify · <env>, then Summary. Plan
+# renders the manifest with the pinned chart before anything builds, so a manifest the chart
+# refuses costs no image. The image builds while the checks run, and deploys only once both
+# passed and the scan let it through. Each job hands its facts to Summary as a JSON report artifact.
+# invariant: every job fetches this workflow's own commit of studio-actions beside the workspace
+# ("Fetch the pipeline") and calls its actions from there, so the ref a caller writes after `@`
+# is the whole pipeline it runs: a branch runs the branch's actions, a commit pins them all.
+# Beside the workspace, never inside it: a caller's lint, tests and image build read their tree.
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-26.04-arm
+    permissions:
+      contents: read
+    outputs:
+      builds: ${{ steps.plan.outputs.builds }}
+      deployments: ${{ steps.plan.outputs.deployments }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Fetch the pipeline
+        env:
+          REPOSITORY: ${{ job.workflow_repository }}
+          COMMIT: ${{ job.workflow_sha }}
+        run: git clone --quiet --depth 1 --revision "$COMMIT" "https://github.com/$REPOSITORY" "$GITHUB_WORKSPACE/../.studio-actions"
+
+      # invariant: before the plan, so a manifest the chart refuses builds nothing and deploys nowhere.
+      - name: Render manifest
+        uses: ./../.studio-actions/actions/render-manifest
+        with:
+          manifest: ${{ inputs.manifest }}
+          app: ${{ inputs.image-name }}
+          grants: ${{ inputs.grants }}
+
+      - name: Plan
+        id: plan
+        uses: ./../.studio-actions/actions/plan-deploy
+        with:
+          image-name: ${{ inputs.image-name }}
+          manifest: ${{ inputs.manifest }}
+          report: plan
+
+  # value: a schedule rebuilds a commit its push already checked, so it skips Check: the image is
+  # what changed, and Scan reads it.
+  check:
+    name: Check
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-26.04-arm
+    permissions:
+      contents: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # value: the whole history only for mutation.
+          fetch-depth: ${{ inputs.mutation && github.event_name == 'push' && '0' || '1' }}
+
+      - name: Fetch the pipeline
+        env:
+          REPOSITORY: ${{ job.workflow_repository }}
+          COMMIT: ${{ job.workflow_sha }}
+        run: git clone --quiet --depth 1 --revision "$COMMIT" "https://github.com/$REPOSITORY" "$GITHUB_WORKSPACE/../.studio-actions"
+
+      - name: Check
+        uses: ./../.studio-actions/actions/check
+        with:
+          node-version: ${{ inputs.node-version }}
+          browsers: ${{ inputs.browsers }}
+          mutation: ${{ inputs.mutation }}
+          dockerfile: ${{ inputs.dockerfile }}
+          # value: Plan rendered it, before this job started.
+          manifest: ""
+          summary: false
+          report: check
+
+  # invariant: the images are linux/arm64 (the node is Apple silicon), built natively.
+  build:
+    name: Build · ${{ matrix.build.tag }}
+    needs: plan
+    if: needs.plan.outputs.builds != '[]'
+    runs-on: ubuntu-26.04-arm
+    # invariant: id-token is how every connection is made (Infisical, Tailscale, the cluster); a
+    # reusable workflow can only narrow what its caller grants, so the calling job grants it too.
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        build: ${{ fromJSON(needs.plan.outputs.builds) }}
+    steps:
+      # value: a scheduled rebuild of the newest `v*` tag checks that tag out.
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.build.ref }}
+
+      - name: Fetch the pipeline
+        env:
+          REPOSITORY: ${{ job.workflow_repository }}
+          COMMIT: ${{ job.workflow_sha }}
+        run: git clone --quiet --depth 1 --revision "$COMMIT" "https://github.com/$REPOSITORY" "$GITHUB_WORKSPACE/../.studio-actions"
+
+      - name: Connect to infrastructure
+        uses: ./../.studio-actions/actions/connect-infra
+
+      - name: Build image
+        id: build
+        uses: ./../.studio-actions/actions/build-image
+        with:
+          image-name: ${{ inputs.image-name }}
+          sha: ${{ matrix.build.sha }}
+          alias: ${{ matrix.build.alias }}
+          dockerfile: ${{ inputs.dockerfile }}
+          report: build-${{ matrix.build.short }}
+
+      - name: Stage deploy
+        uses: ./../.studio-actions/actions/stage-deploy
+        with:
+          digest: ${{ steps.build.outputs.digest }}
+          artifact: stage-${{ matrix.build.tag }}
+
+  # invariant: scanned once pushed and before any deploy: a blocked image sits in the registry,
+  # deployed nowhere and aliased nowhere.
+  scan:
+    name: Scan · ${{ matrix.build.tag }}
+    needs: [plan, build]
+    runs-on: ubuntu-26.04-arm
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        build: ${{ fromJSON(needs.plan.outputs.builds) }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.build.ref }}
+          sparse-checkout: .trivyignore.yaml
+          sparse-checkout-cone-mode: false
+
+      - name: Fetch the pipeline
+        env:
+          REPOSITORY: ${{ job.workflow_repository }}
+          COMMIT: ${{ job.workflow_sha }}
+        run: git clone --quiet --depth 1 --revision "$COMMIT" "https://github.com/$REPOSITORY" "$GITHUB_WORKSPACE/../.studio-actions"
+
+      - name: Connect to infrastructure
+        uses: ./../.studio-actions/actions/connect-infra
+
+      - name: Scan image
+        uses: ./../.studio-actions/actions/scan-image
+        with:
+          image: ${{ env.REGISTRY }}/${{ inputs.image-name }}:${{ matrix.build.tag }}
+          tag: ${{ matrix.build.tag }}
+          summary: false
+          report: scan-${{ matrix.build.short }}
+
+  deploy:
+    name: Deploy · ${{ matrix.target.env }}
+    needs: [plan, check, scan]
+    # invariant: a skipped Check is a schedule's, never a failed one's.
+    if: ${{ !cancelled() && needs.scan.result == 'success' && (needs.check.result == 'success' || needs.check.result == 'skipped') }}
+    # invariant: the environment's branch policy is the gate on who deploys (main, and v* for a
+    # `deploy: release` one); its token names the environment, not the ref, so this job holds no
+    # registry account: Build staged the chart and the digest.
+    # hazard: a job that names an environment the repository does not have creates it, with no
+    # branch policy at all; each environment of a manifest is created first (wire-a-repository).
+    environment:
+      name: ${{ matrix.target.env }}
+    runs-on: ubuntu-26.04-arm
+    permissions:
+      contents: read
+      id-token: write
+    # invariant: one deploy per app and environment at a time, never cancelled: a newer run queues
+    # behind a running one (GitHub keeps the newest pending run of a group).
+    concurrency:
+      group: deploy-${{ inputs.image-name }}-${{ matrix.target.env }}
+      cancel-in-progress: false
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(needs.plan.outputs.deployments) }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.target.ref }}
+
+      - name: Fetch the pipeline
+        env:
+          REPOSITORY: ${{ job.workflow_repository }}
+          COMMIT: ${{ job.workflow_sha }}
+        run: git clone --quiet --depth 1 --revision "$COMMIT" "https://github.com/$REPOSITORY" "$GITHUB_WORKSPACE/../.studio-actions"
+
+      - name: Connect to infrastructure
+        uses: ./../.studio-actions/actions/connect-infra
+        with:
+          in-environment: "true"
+
+      - name: Connect to the cluster
+        uses: ./../.studio-actions/actions/connect-cluster
+
+      - name: Roll out
+        uses: ./../.studio-actions/actions/deploy-app
+        with:
+          image-name: ${{ inputs.image-name }}
+          environment: ${{ matrix.target.env }}
+          tag: ${{ matrix.target.tag }}
+          stage: stage-${{ matrix.target.tag }}
+          manifest: ${{ inputs.manifest }}
+          timeout: ${{ inputs.timeout }}
+          report: deploy-${{ matrix.target.env }}
+
+  verify:
+    name: Verify · ${{ matrix.target.env }}
+    needs: [plan, deploy]
+    # invariant: the implicit success() reads every ancestor, so a schedule's skipped Check
+    # would skip Verify too, and with it the probes and the moved tags.
+    if: ${{ !cancelled() && needs.deploy.result == 'success' }}
+    runs-on: ubuntu-26.04-arm
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(needs.plan.outputs.deployments) }}
+    steps:
+      - name: Fetch the pipeline
+        env:
+          REPOSITORY: ${{ job.workflow_repository }}
+          COMMIT: ${{ job.workflow_sha }}
+        run: git clone --quiet --depth 1 --revision "$COMMIT" "https://github.com/$REPOSITORY" "$GITHUB_WORKSPACE/../.studio-actions"
+
+      - name: Connect to infrastructure
+        uses: ./../.studio-actions/actions/connect-infra
+
+      - name: Connect to the cluster
+        uses: ./../.studio-actions/actions/connect-cluster
+
+      - name: Verify
+        uses: ./../.studio-actions/actions/verify-app
+        with:
+          image-name: ${{ inputs.image-name }}
+          environment: ${{ matrix.target.env }}
+          tag: ${{ matrix.target.tag }}
+          alias: ${{ matrix.target.alias }}
+          report: verify-${{ matrix.target.env }}
+
+      - name: Prune old images
+        uses: ./../.studio-actions/actions/prune-images
+        with:
+          image-name: ${{ inputs.image-name }}
+
+  summary:
+    name: Summary
+    needs: [plan, check, build, scan, deploy, verify]
+    if: always()
+    runs-on: ubuntu-26.04-arm
+    permissions:
+      contents: read
+    steps:
+      - name: Fetch the pipeline
+        env:
+          REPOSITORY: ${{ job.workflow_repository }}
+          COMMIT: ${{ job.workflow_sha }}
+        run: git clone --quiet --depth 1 --revision "$COMMIT" "https://github.com/$REPOSITORY" "$GITHUB_WORKSPACE/../.studio-actions"
+
+      - name: Write summary
+        uses: ./../.studio-actions/actions/write-summary
+        with:
+          needs: ${{ toJSON(needs) }}
+          image-name: ${{ inputs.image-name }}
