@@ -173,12 +173,6 @@ that GitHub no longer serves, fails every run at its first step. A manifest that
 keeps a folder an older contract read (`application.yaml`, `dashboards/`,
 `alerts/`, `observability/`), is refused.
 
-**One repository runs the v1 Deploy (temporary).** `jterrazz/spwn-web` still
-holds an `application.yaml`; for it alone, the `legacy` job of
-`deploy-docker.yaml` runs the v1 workflow frozen on branch `legacy/spwn-web`
-(its actions pinned to `b47b5a5`), through the `app` chart the registry
-keeps. It goes with that branch once spwn-web deploys a manifest.
-
 ### The summary
 
 Every job writes its facts as a JSON report artifact (`plan`, `check`,
