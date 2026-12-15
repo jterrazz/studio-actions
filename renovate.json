@@ -1,7 +1,12 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Weekly, reviewed by hand: every action this repository calls is pinned by digest, and the helm that renders and installs every app's manifest follows its releases; its checksums in scripts/helm.sh move by hand with it.",
+  "description": [
+    "Weekly, reviewed by hand: every action this repository calls is pinned by digest, and the helm that renders and installs every app's manifest follows its releases; its checksums in scripts/helm.sh move by hand with it.",
+    "The Mend-hosted app applies :dependencyDashboardApproval above this file (its global config, not a preset extended here): every update sat in Pending Approval and no PR opened. Turned off explicitly, since a repository's own config applies after the app's; a major still waits for its checkbox."
+  ],
   "extends": ["config:recommended", "schedule:weekly", "helpers:pinGitHubActionDigests"],
+  "ignorePresets": [":dependencyDashboardApproval"],
+  "dependencyDashboardApproval": false,
   "automerge": false,
   "customManagers": [
     {
@@ -11,6 +16,13 @@
       "matchStrings": ["helm_version=\"(?<currentValue>v[0-9.]+)\""],
       "depNameTemplate": "helm/helm",
       "datasourceTemplate": "github-releases"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "A major waits for its checkbox on the Dependency Dashboard: a decision, not a weekly merge.",
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true
     }
   ]
 }
