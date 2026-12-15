@@ -50,15 +50,16 @@ inputs:
   tailscale-environment-audience:
     description: Audience of the Tailscale trust credential for GitHub environments (not a secret)
     default: "api.tailscale.com/TV53vwCkzz11CNTRL-kQfm637zta11CNTRL"
-  # hazard: the environment credential trusts `...:environment:*`, any environment of any
-  # repository of the account on any branch, and a job naming a missing environment creates it
-  # with no branch policy; with `tag:ci` such a job reaches everything CI reaches (the registry
-  # and every tailnet-only route on 443, the node's SSH). A Deploy job needs the API server alone
-  # (6443): once the tailnet policy holds a `tag:ci-deploy` limited to it, and this credential
-  # may only take that tag, this default becomes `tag:ci-deploy` (docs/reference/secrets.md).
+  # invariant: the environment credential trusts `...:environment:*`, any environment of any
+  # repository of the account on any branch (a job naming a missing environment creates it with
+  # no branch policy), so what it joins as is the gate: `tag:ci-deploy`, which the tailnet policy
+  # lets reach the node's API server (6443) and nothing else, and the only tag that credential may
+  # take. A Deploy job needs no more: connect-cluster reads /cacerts and talks to the API server on
+  # 6443, and deploy-app reads its chart and digest from the stage artifact, never the registry.
+  # The registry and the tailnet-only routes on 443 stay `tag:ci`'s, the main and v* credentials'.
   tailscale-environment-tag:
     description: The tailnet tag a job in a GitHub environment joins as
-    default: "tag:ci"
+    default: "tag:ci-deploy"
 
 runs:
   using: composite
@@ -95,7 +96,7 @@ runs:
     # key through a Tailscale trust credential (workload identity federation)
     # that trusts `repo:jterrazz@18480834/*:ref:refs/heads/main` for tag:ci, or, on a
     # `v*` tag, the release credential trusting `...:ref:refs/tags/v*`, or, in a GitHub
-    # environment, the environment credential (see `in-environment`). The client
+    # environment, the environment credential for tag:ci-deploy (see `in-environment`). The client
     # IDs and audiences are identifiers, not secrets. The calling job must grant
     # `id-token: write` (every deploying job already does).
     - name: Pick the Tailscale trust credential
