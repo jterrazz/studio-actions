@@ -22,8 +22,10 @@ copy.
 | Scan · known-vulnerable image    | `scan-image` on an image holding lodash 4.17.11 (a critical with a fix): reporting warns and passes, enforcing fails, a `.trivyignore.yaml` exception lets it through |
 
 The unit tests (`node --test tests/*.test.mjs`, no dependency to install)
-cover the two scripts whose output is a decision:
+cover three decisions:
 
+- **The registry account** for curl and Helm, with both sets of keys,
+  either set alone, and no usable pair.
 - **The plan**, over the manifests in `tests/fixtures/manifests/`: a push, a
   `v*` tag, the weekly schedule (both builds, and one when `main` is the newest
   tag), a tag with no release environment, a dispatch on a branch (nothing

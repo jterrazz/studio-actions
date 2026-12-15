@@ -7,9 +7,14 @@ accepts it; the calling job only grants
 
 | Service       | What the token is exchanged for                                          | Where                                                  |
 | ------------- | ------------------------------------------------------------------------- | ------------------------------------------------------ |
-| Infisical     | The registry account, `DOCKER_REGISTRY_USERNAME` and `DOCKER_REGISTRY_PASSWORD`, read from project `studio-ci`, environment `prod`, path `/` | `connect-infra`, machine identity with OIDC auth       |
+| Infisical     | The registry account, `REGISTRY_PUSH_USERNAME` and `REGISTRY_PUSH_PASSWORD`, read from project `studio-ci`, environment `prod`, path `/` | `connect-infra`, machine identity with OIDC auth       |
 | Tailscale     | A node key tagged `tag:ci`, through a trust credential                   | `connect-infra`                                        |
 | The cluster   | The user `github:jterrazz/<repo>`, audience `studio-infrastructure`      | `connect-cluster`, an exec plugin minting fresh tokens |
+
+For one release, Docker, Trivy, Helm and curl use `DOCKER_REGISTRY_USERNAME`
+or `DOCKER_REGISTRY_PASSWORD` when the corresponding push key is missing
+or empty. The operator reads `REGISTRY_PULL_USERNAME` and
+`REGISTRY_PULL_PASSWORD` for the pods.
 
 The identifiers in the actions' inputs (Infisical identity id, Tailscale client
 ids and audiences) are not secrets. Infisical, Tailscale and the apiserver
