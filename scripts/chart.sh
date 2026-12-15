@@ -8,9 +8,11 @@
 # commit whose Chart.yaml names another version fails every run at its first step. The commit
 # must stay reachable from studio-infrastructure's main: a commit only a deleted branch held
 # (a squash merge) fails every run at its first step too.
-# hazard: temporary. 7be961c is the head of studio-infrastructure's branch restructure/manifest,
-# which holds chart 2.0.0. Merged into main with a merge commit, it stays reachable and this line
-# never moves; squashed, CHART_COMMIT moves to the squash commit before this repository merges.
+# hazard: temporary. 7be961c is the commit of studio-infrastructure's branch restructure/manifest
+# that chart 2.0.0 was aligned on. The registry's 2.0.0 is packaged from main's tree, README.md
+# included, and the branch has since rewritten charts/manifest/README.md (1151e31): so before this
+# repository merges, CHART_COMMIT moves to the commit of main the registry's 2.0.0 was published
+# from (the merge commit), and its Self-test proves it. Squashed, the same: the squash commit.
 # Sourced: it defines the pin, `chart_fetch <directory>` and `chart_verify <archive> <chart>`.
 export CHART_REPOSITORY="jterrazz/studio-infrastructure"
 export CHART_PATH="src/kubernetes/charts/manifest"
