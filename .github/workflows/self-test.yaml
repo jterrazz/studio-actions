@@ -111,7 +111,7 @@ jobs:
             "registry.internal.jterrazz.com/fixture-app@sha256:$(printf 'a%.0s' {1..64})" jterrazz/fixture-app > "$RUNNER_TEMP/context.json"
           jq -e '.context | .environment == "prod" and .repository == "jterrazz/fixture-app"
             and (.telemetry.dashboards | keys) == ["service"]
-            and (.telemetry.alerts | keys) == ["fixture-app"]
+            and (.telemetry.alerts | keys) == ["runtime"]
             and (.files | keys) == ["upstream/settings.json"]' "$RUNNER_TEMP/context.json"
 
   # invariant: the shared Check workflow itself, at this commit: it fetches its own pipeline
