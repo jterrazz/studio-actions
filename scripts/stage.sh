@@ -11,14 +11,16 @@
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 registry="$1" digest="$2" stage="$3"
+# shellcheck source=SCRIPTDIR/registry-credentials.sh
+source "$here/registry-credentials.sh"
 # shellcheck source=SCRIPTDIR/chart.sh
 source "$here/chart.sh"
 # shellcheck source=SCRIPTDIR/helm.sh
 source "$here/helm.sh"
 
 # hazard: read from the environment, never interpolated into the script text by an expression.
-printf '%s' "$DOCKER_REGISTRY_PASSWORD" | "$HELM" registry login "$registry" \
-  --username "$DOCKER_REGISTRY_USERNAME" --password-stdin
+printf '%s' "$REGISTRY_PUSH_PASSWORD" | "$HELM" registry login "$registry" \
+  --username "$REGISTRY_PUSH_USERNAME" --password-stdin
 mkdir -p "$stage"
 "$HELM" pull "oci://$registry/charts/manifest" --version "$CHART_VERSION" --destination "$stage"
 
