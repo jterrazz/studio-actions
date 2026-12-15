@@ -18,9 +18,8 @@
 # registry, so it packages that commit's copy and takes it only when its digest is the pin. Any
 # commit of the public repository that packages to the digest serves; a sentence of the chart's
 # README changes nothing (its .helmignore keeps the manual out of the package).
-# hazard: temporary. d901927 is the head of studio-infrastructure's branch restructure/manifest
-# that recorded 2.0.0. Once that branch merges, CHART_COMMIT moves to a commit of main: a squash
-# leaves d901927 on no branch. The digest does not move.
+# value: d901927 is the commit that recorded 2.0.0; studio-infrastructure's pull request #22
+# merged it into main with a merge commit (2026-12-15), so main keeps it reachable.
 # Sourced: it defines the pin, `chart_fetch <directory>`, `chart_verify <archive>` and
 # `chart_digest <unpacked chart>`.
 export CHART_REPOSITORY="jterrazz/studio-infrastructure"
