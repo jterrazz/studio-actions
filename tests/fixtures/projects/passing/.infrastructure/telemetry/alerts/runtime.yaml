@@ -1,12 +1,12 @@
-# invariant: one Grafana rule group, as an app ships it beside its manifest.
+# invariant: one Grafana rule group, as an app ships it beside its manifest: named by its file
+# (runtime), its rule titled by the problem alone, since the folder names the app (ADR-041).
 apiVersion: 1
 groups:
     - orgId: 1
-      name: fixture-app
       interval: 1m
       rules:
           - uid: fixture-app-eventloop-lag
-            title: fixture-app event-loop lag high
+            title: Event-loop lag high
             condition: C
             for: 5m
             noDataState: OK
