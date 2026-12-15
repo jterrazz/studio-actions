@@ -153,6 +153,12 @@ nothing excluded.
   digest. It needs no identity, so a pull request's run does it too: it
   packages the chart of one commit of the public repository, the pin's
   address, and takes it only when its digest is the pin.
+- **Its hosts are granted**: each host a release routes is checked against
+  `applicationHosts` in `studio-infrastructure`'s `charts/cluster/values.yaml`
+  at `main`, which the cluster's ownership policy enforces at install. This is
+  the consumer side of the chart's contract: the platform keeps no copy of an
+  app's manifest, so the app's own run is where its manifest meets the
+  platform's grants (the self-test's fixtures read a stand-in, `grants`).
 - **In a Deploy**, Plan renders it the same way before anything builds.
   Build then pulls the version from the registry and takes it only when its
   digest is the pin (`chart_verify`); an archive holding a link, or a path

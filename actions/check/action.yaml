@@ -26,6 +26,9 @@ inputs:
   manifest:
     description: The app's manifest, relative to the working directory, rendered with the pinned chart when it exists (empty skips it)
     default: ".infrastructure/manifest.yaml"
+  grants:
+    description: A stand-in for studio-infrastructure's charts/cluster/values.yaml, whose applicationHosts each routed host is checked against, relative to the workspace (the self-test's fixtures alone; empty reads its main)
+    default: ""
   cache-paths:
     description: The paths the `.artifacts` cache keeps, one per line (empty is the working directory's `.artifacts`)
     default: ""
@@ -229,6 +232,7 @@ runs:
       working-directory: ${{ inputs.working-directory }}
       env:
         MANIFEST: ${{ steps.prepare.outputs.manifest }}
+        STUDIO_GRANTS: ${{ inputs.grants }}
       run: exec "$GITHUB_ACTION_PATH/../../scripts/gate.sh" Manifest "$GITHUB_ACTION_PATH/../../scripts/manifest.sh" "$MANIFEST"
 
     - name: Test

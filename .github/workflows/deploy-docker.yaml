@@ -31,6 +31,10 @@ on:
         description: Path to the Dockerfile
         default: "Dockerfile"
         type: string
+      grants:
+        description: A stand-in for studio-infrastructure's charts/cluster/values.yaml, whose applicationHosts each routed host is checked against, relative to the workspace (the self-test's fixtures alone; empty reads its main)
+        default: ""
+        type: string
 
 env:
   REGISTRY: registry.internal.jterrazz.com
@@ -68,6 +72,7 @@ jobs:
         with:
           manifest: ${{ inputs.manifest }}
           app: ${{ inputs.image-name }}
+          grants: ${{ inputs.grants }}
 
       - name: Plan
         id: plan

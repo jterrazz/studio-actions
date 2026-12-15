@@ -8,6 +8,9 @@ inputs:
   app:
     description: The name the app deploys as (a Deploy's image-name), which the manifest's identity.name must be; empty compares nothing
     default: ""
+  grants:
+    description: A stand-in for studio-infrastructure's charts/cluster/values.yaml, whose applicationHosts each routed host is checked against, relative to the workspace (the self-test's fixtures alone; empty reads its main)
+    default: ""
 
 runs:
   using: composite
@@ -20,4 +23,5 @@ runs:
       env:
         MANIFEST: ${{ inputs.manifest }}
         APP: ${{ inputs.app }}
+        STUDIO_GRANTS: ${{ inputs.grants }}
       run: exec "$GITHUB_ACTION_PATH/../../scripts/manifest.sh" "$MANIFEST" "$APP"

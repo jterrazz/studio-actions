@@ -31,6 +31,10 @@ on:
         description: The app's manifest, rendered with the pinned chart when it exists
         default: ".infrastructure/manifest.yaml"
         type: string
+      grants:
+        description: A stand-in for studio-infrastructure's charts/cluster/values.yaml, whose applicationHosts each routed host is checked against, relative to the workspace (the self-test's fixtures alone; empty reads its main)
+        default: ""
+        type: string
       working-directory:
         description: The project's directory, where its Makefile is
         default: "."
@@ -77,4 +81,5 @@ jobs:
           mutation: ${{ inputs.mutation }}
           dockerfile: ${{ inputs.dockerfile }}
           manifest: ${{ inputs.manifest }}
+          grants: ${{ inputs.grants }}
           working-directory: ${{ inputs.working-directory }}
