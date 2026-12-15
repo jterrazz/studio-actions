@@ -1,0 +1,22 @@
+apiVersion: studio.jterrazz.com/v2
+kind: Application
+
+identity:
+  name: fixture-app
+  title: Fixture app
+  description: A host the platform does not grant the app.
+  owner: studio
+
+runtime:
+  fixture-app:
+    port: 3000
+
+environments:
+  prod:
+    deploy: push
+    connections:
+      exposes:
+        - name: web
+          kind: http
+          host: fixture-ungranted.jterrazz.com
+          to: [internet]

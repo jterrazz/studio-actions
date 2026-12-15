@@ -5,7 +5,7 @@
 # workload an environment misspells, a consumer its provider does not admit, a volume that leaves
 # its directory, a dashboard Grafana would refuse), so a manifest that passes here installs, and
 # one that does not never builds an image. Every environment is rendered before the verdict, so
-# one run names every fault.
+# one run names every fault. Then every host routed is checked against the platform's grants.
 # usage: manifest.sh <manifest> [<app>]; <app> is the name the caller deploys it as (image-name).
 set -uo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -79,6 +79,35 @@ for environment in $environments; do
     echo "::error file=$annotated,title=Manifest · $environment::$message"
   fi
 done
+
+# invariant: the platform's consent, read where it lives: every host a release routes is one
+# studio-infrastructure grants the app, in `applicationHosts` of its charts/cluster/values.yaml at
+# main, which is what the cluster's ownership policy enforces at install. The platform keeps no
+# copy of this manifest, so this is where an ungranted host is caught: before the image builds,
+# not as a deploy refused at admission. STUDIO_GRANTS names a stand-in for that file, relative to
+# the workspace (the self-test's fixtures; never an app's).
+if [ "${#failed[@]}" -eq 0 ]; then
+  grants="$RUNNER_TEMP/studio-grants.yaml"
+  if [ -n "${STUDIO_GRANTS:-}" ]; then
+    case "$STUDIO_GRANTS" in /*) source_file="$STUDIO_GRANTS" ;; *) source_file="${GITHUB_WORKSPACE:-$PWD}/$STUDIO_GRANTS" ;; esac
+    cp "$source_file" "$grants" || fail "no grants file at $source_file" "grants"
+  elif ! curl -fsSL --retry 3 -o "$grants" \
+    "https://raw.githubusercontent.com/$CHART_REPOSITORY/main/src/kubernetes/charts/cluster/values.yaml"; then
+    fail "the host grants could not be read from $CHART_REPOSITORY" "grants unread"
+  fi
+  for environment in $environments; do
+    if [ "$environment" = "shared" ]; then release="$name"; else release="$name-$environment"; fi
+    # shellcheck disable=SC2016 # backquotes of Traefik's rule, not the shell's
+    hosts=$(yq -r 'select(.kind == "IngressRoute") | .spec.routes[].match' "$RUNNER_TEMP/studio-render/$release.yaml" \
+      | sed -n 's/^Host(`\([^`]*\)`).*/\1/p' | sort -u)
+    for host in $hosts; do
+      if [ "$(HOST="$host" APP="$name" yq '.applicationHosts[strenv(APP)] // [] | contains([strenv(HOST)])' "$grants")" != "true" ]; then
+        failed+=("$environment")
+        echo "::error file=$annotated,title=Manifest · $environment::$host is not granted to $name: add it to applicationHosts in $CHART_REPOSITORY's src/kubernetes/charts/cluster/values.yaml, merged before this deploys"
+      fi
+    done
+  done
+fi
 
 if [ "${#failed[@]}" -gt 0 ]; then
   note=$(printf '%s, ' "${failed[@]}")

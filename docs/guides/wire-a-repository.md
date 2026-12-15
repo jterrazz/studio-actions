@@ -108,8 +108,10 @@ Plan. The app owns its folder `.infrastructure/`:
 The manifest carries a `deploy:` (`push` or `release`) on every environment,
 or at the root of a `scope: shared` app; its schema and what each section
 renders are `studio-infrastructure`'s [manifest chart](https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/charts/manifest/README.md).
-Check renders it on every pull request and Plan before every build, so a
-manifest the chart refuses never reaches the cluster
+Check renders it on every pull request and Plan before every build, and
+checks every host it routes against the hosts `studio-infrastructure` grants
+the app (`applicationHosts`), so a manifest the chart or the grants refuse
+never reaches the cluster
 ([the manifest](../concepts/architecture.md#the-manifest)).
 Each route's `smoke` block there is what Verify probes after a rollout.
 

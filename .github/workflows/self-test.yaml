@@ -91,6 +91,7 @@ jobs:
         with:
           manifest: tests/fixtures/projects/passing/.infrastructure/manifest.yaml
           app: fixture-app
+          grants: tests/fixtures/grants.yaml
 
       # invariant: the same gate on every fixture: what the render must hold, and each refused
       # unit refused in words that name its fault.
@@ -124,6 +125,7 @@ jobs:
       node-version: ""
       dockerfile: ""
       mutation: false
+      grants: tests/fixtures/grants.yaml
 
   # invariant: the Deploy workflow the apps call, loaded whole at this commit: GitHub checks every
   # job's inputs and permissions when it loads the file, so a fault there is red here before an
@@ -142,6 +144,7 @@ jobs:
       image-name: fixture-app
       manifest: tests/fixtures/projects/passing/.infrastructure/release-only.yaml
       dockerfile: ""
+      grants: tests/fixtures/grants.yaml
 
   # invariant: what the dry run did, read from the run's own jobs: Plan and Check passed, and
   # nothing built, scanned, deployed or verified.
@@ -181,6 +184,7 @@ jobs:
           working-directory: tests/fixtures/projects/passing
           node-version: ""
           report: check-passing
+          grants: tests/fixtures/grants.yaml
 
       - name: Assert the report
         run: |
