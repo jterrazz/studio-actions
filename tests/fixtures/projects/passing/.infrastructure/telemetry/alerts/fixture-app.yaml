@@ -3,7 +3,6 @@ apiVersion: 1
 groups:
     - orgId: 1
       name: fixture-app
-      folder: fixture-app
       interval: 1m
       rules:
           - uid: fixture-app-eventloop-lag
