@@ -1,1 +1,1 @@
-plan
+consumes "plan", but plan exposes nothing to it

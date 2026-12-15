@@ -24,7 +24,7 @@ on:
         default: "5m"
         type: string
       manifest:
-        description: Path to the app's manifest; its dashboards and alert rules are in observability/ beside it
+        description: Path to the app's manifest; its dashboards and alert rules are in telemetry/ beside it
         default: ".infrastructure/manifest.yaml"
         type: string
       dockerfile:
@@ -44,8 +44,32 @@ env:
 # is the whole pipeline it runs: a branch runs the branch's actions, a commit pins them all.
 # Beside the workspace, never inside it: a caller's lint, tests and image build read their tree.
 jobs:
+  # hazard: temporary. jterrazz/spwn-web (outside this estate's restructure) still holds an
+  # .infrastructure/application.yaml and calls this workflow @main. It runs the v1 Deploy instead,
+  # frozen on branch legacy/spwn-web at the commit below with its actions pinned to b47b5a5, which
+  # deploys through the `app` chart the registry keeps published for it, exactly as before the
+  # manifest contract; `manifest` is not passed, so v1's default (application.yaml) holds. Every
+  # job below skips for it (`plan`, `check` and `summary` by their `if`, the rest through `needs`).
+  # Removal: once spwn-web deploys a manifest.yaml, delete this job, the three `if`s that name
+  # spwn-web, and the branch.
+  legacy:
+    name: Deploy (v1)
+    if: github.repository == 'jterrazz/spwn-web'
+    permissions:
+      contents: read
+      id-token: write
+    uses: jterrazz/studio-actions/.github/workflows/deploy-docker.yaml@913eff418f75c2ada4333805c6fb35b9846e9e49 # legacy/spwn-web
+    with:
+      image-name: ${{ inputs.image-name }}
+      node-version: ${{ inputs.node-version }}
+      browsers: ${{ inputs.browsers }}
+      mutation: ${{ inputs.mutation }}
+      timeout: ${{ inputs.timeout }}
+      dockerfile: ${{ inputs.dockerfile }}
+
   plan:
     name: Plan
+    if: github.repository != 'jterrazz/spwn-web'
     runs-on: ubuntu-26.04-arm
     permissions:
       contents: read
@@ -81,7 +105,7 @@ jobs:
   # what changed, and Scan reads it.
   check:
     name: Check
-    if: github.event_name != 'schedule'
+    if: github.event_name != 'schedule' && github.repository != 'jterrazz/spwn-web'
     runs-on: ubuntu-26.04-arm
     permissions:
       contents: read
@@ -295,7 +319,7 @@ jobs:
   summary:
     name: Summary
     needs: [plan, check, build, scan, deploy, verify]
-    if: always()
+    if: always() && github.repository != 'jterrazz/spwn-web'
     runs-on: ubuntu-26.04-arm
     permissions:
       contents: read

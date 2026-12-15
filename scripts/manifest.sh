@@ -29,11 +29,19 @@ fi
 if [ -n "$app" ] && [ "$name" != "$app" ]; then
   fail "identity.name ($name) differs from the name it deploys as ($app): the namespace, the secrets folder and the image share the app's one name" "identity.name"
 fi
-# hazard: the folders the app chart read; a dashboard or a rule left there would stop being
-# provisioned without a word.
-for stale in application.yaml dashboards alerts; do
+# hazard: the folders an older contract read; a dashboard or a rule left there would stop being
+# provisioned without a word. `observability/` is telemetry/'s former name, with no alias.
+for stale in application.yaml dashboards alerts observability; do
   if [ -e "$unit/$stale" ]; then
-    fail "$unit/$stale is not read any more: the contract is manifest.yaml, observability/dashboards and observability/alerts" "$stale left behind"
+    fail "$unit/$stale is not read any more: the contract is manifest.yaml, telemetry/dashboards and telemetry/alerts" "$stale left behind"
+  fi
+done
+# invariant: `context`, `defaults` and `global` belong to the deployer (context.sh), the chart and
+# helm, never to a manifest: one that wrote them would render here with values (a secrets folder,
+# a registry) the cluster's ownership policy refuses at install.
+for key in context defaults global; do
+  if [ "$(yq "has(\"$key\")" "$manifest")" = "true" ]; then
+    fail "\`$key\` is not the manifest's to write: the deployer and the chart hold it" "$key written"
   fi
 done
 

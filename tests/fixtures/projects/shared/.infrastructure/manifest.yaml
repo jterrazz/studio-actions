@@ -1,0 +1,22 @@
+apiVersion: studio.jterrazz.com/v2
+kind: Application
+
+identity:
+  name: fixture-shared
+  title: Fixture shared app
+  description: The shared manifest Self-test renders, one release for every environment.
+  owner: studio
+
+scope: shared
+deploy: push
+
+runtime:
+  fixture-shared:
+    port: 8080
+
+connections:
+  exposes:
+    - name: web
+      kind: http
+      host: fixture-shared.internal.jterrazz.com
+      to: [tailnet]

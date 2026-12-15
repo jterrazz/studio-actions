@@ -22,6 +22,16 @@ else
   failed=1
 fi
 
+# invariant: a shared app renders once, as release and namespace <app>.
+shared="$here/fixtures/projects/shared/.infrastructure/manifest.yaml"
+if "$gate" "$shared" fixture-shared; then
+  grep -q '^  namespace: fixture-shared$' "$RUNNER_TEMP/studio-render/fixture-shared.yaml" \
+    || { echo "✗ the shared fixture does not render in namespace fixture-shared"; failed=1; }
+else
+  echo "✗ the shared fixture is refused"
+  failed=1
+fi
+
 if "$gate" "$passing" another-name > /dev/null; then echo "✗ a manifest deployed under another name is accepted"; failed=1; fi
 
 for unit in "$here"/fixtures/units/*/; do
@@ -29,7 +39,7 @@ for unit in "$here"/fixtures/units/*/; do
   if output=$("$gate" "$unit/manifest.yaml" fixture-app 2>&1); then
     echo "✗ $name is accepted"
     failed=1
-  elif ! grep -qiF -- "$(cat "$unit/expected")" <<< "$output"; then
+  elif ! grep -qF -- "$(cat "$unit/expected")" <<< "$output"; then
     echo "✗ $name is refused, but not for \"$(cat "$unit/expected")\":"
     echo "$output"
     failed=1

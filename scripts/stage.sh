@@ -6,7 +6,7 @@
 # hazard: every repository pushes to the registry with one account, so a chart pulled by version
 # alone is whatever the last writer put under it. It is taken only when it is, file for file, the
 # chart of the pinned commit of the public repository, which is also the one Check rendered the
-# manifest with (chart.sh).
+# manifest with: chart_verify (chart.sh) compares the two whole, excluding nothing.
 # usage: stage.sh <registry> <digest> <directory>
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -23,17 +23,10 @@ mkdir -p "$stage"
 "$HELM" pull "oci://$registry/charts/manifest" --version "$CHART_VERSION" --destination "$stage"
 
 source_chart=$(chart_fetch "$RUNNER_TEMP/studio-chart")
-unpacked="$RUNNER_TEMP/studio-chart-published"
-rm -rf "$unpacked" && mkdir -p "$unpacked"
-tar -xzf "$stage/manifest-$CHART_VERSION.tgz" -C "$unpacked"
-# outside: `helm package` rewrites Chart.yaml and leaves out what the chart's .helmignore names
-# (its fixtures and tests); every other file is compared, both ways.
-if ! diff -r --exclude=Chart.yaml --exclude=.helmignore --exclude=ci --exclude=tests "$unpacked/manifest" "$source_chart"; then
+if ! chart_verify "$stage/manifest-$CHART_VERSION.tgz" "$source_chart"; then
   echo "::error::charts/manifest:$CHART_VERSION in $registry is not the chart of $CHART_REPOSITORY@${CHART_COMMIT:0:7}: nothing deploys through it"
   exit 1
 fi
-published=$(yq '.version' "$unpacked/manifest/Chart.yaml")
-[ "$published" = "$CHART_VERSION" ] || { echo "::error::the pulled chart states version $published, not $CHART_VERSION"; exit 1; }
 
 # value: no .json here: Summary gathers every artifact and reads its .json files as reports.
 printf '%s\n' "$digest" > "$stage/digest"

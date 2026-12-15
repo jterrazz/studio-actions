@@ -101,8 +101,8 @@ Plan. The app owns its folder `.infrastructure/`:
 ```text
 .infrastructure/
   manifest.yaml                        the deploy contract, one file
-  observability/dashboards/<kind>.json Grafana dashboards, one per file
-  observability/alerts/<name>.yaml     Grafana rule groups, one per file
+  telemetry/dashboards/<kind>.json     Grafana dashboards, one per file
+  telemetry/alerts/<name>.yaml         Grafana rule groups, one per file
 ```
 
 The manifest carries a `deploy:` (`push` or `release`) on every environment,

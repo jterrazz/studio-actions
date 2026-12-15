@@ -127,7 +127,7 @@ running a newer digest reports itself superseded and moves no alias.
 | Input                      | Default                            | Effect                                                            |
 | -------------------------- | ---------------------------------- | ----------------------------------------------------------------- |
 | `image-name`               | required                           | The app's name: its image, and the manifest's `identity.name`     |
-| `manifest`                 | `.infrastructure/manifest.yaml`    | The app's manifest; `observability/` beside it holds its dashboards and alert rules |
+| `manifest`                 | `.infrastructure/manifest.yaml`    | The app's manifest; `telemetry/` beside it holds its dashboards and alert rules |
 | `dockerfile`               | `Dockerfile`                       | Built with the repository root as context                         |
 | `timeout`                  | `5m`                               | Helm's wait, headroom for cert-manager on a first deploy          |
 | `mutation`                 | `false`                            | Mutation in Check, for an app whose push to `main` is its release |
@@ -150,17 +150,29 @@ that holds that version.
   every environment, with what a deploy would hand it and a placeholder
   digest. It needs no identity, so a pull request's run does it too.
 - **In a Deploy**, Plan renders it the same way before anything builds.
-  Build then pulls the version from the registry and compares it, file for
-  file, with the commit's copy: every repository pushes to the registry with
-  one account, so a chart is taken for what it contains, never for its tag.
+  Build then pulls the version from the registry and takes it only when it
+  is the commit's copy as `helm package` ships it: both are unpacked and
+  compared whole, every file at every depth, nothing excluded, Chart.yaml as
+  data (`chart_verify`). Every repository pushes to the registry with one
+  account, so a chart is taken for what it contains, never for its tag.
 - **The deployer's part** is [`scripts/context.sh`](../../scripts/context.sh),
   the one place it is built, for the render and for the rollout alike: the
   environment, the image by digest, the repository, and the content of
-  `observability/dashboards/*.json`, `observability/alerts/*.yaml` and every
+  `telemetry/dashboards/*.json`, `telemetry/alerts/*.yaml` and every
   `files` source beside the manifest.
 
 The apps take a newer chart when the pair moves, in one commit here: nothing
-an infrastructure change publishes reaches a deploy before that.
+an infrastructure change publishes reaches a deploy before that. The commit
+stays reachable from `studio-infrastructure`'s `main`, or every run fails at
+its first step. A manifest that writes `context`, `defaults` or `global`, or
+keeps a folder an older contract read (`application.yaml`, `dashboards/`,
+`alerts/`, `observability/`), is refused.
+
+**One repository runs the v1 Deploy (temporary).** `jterrazz/spwn-web` still
+holds an `application.yaml`; for it alone, the `legacy` job of
+`deploy-docker.yaml` runs the v1 workflow frozen on branch `legacy/spwn-web`
+(its actions pinned to `b47b5a5`), through the `app` chart the registry
+keeps. It goes with that branch once spwn-web deploys a manifest.
 
 ### The summary
 

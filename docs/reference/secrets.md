@@ -44,7 +44,8 @@ repository, and the last step of each is a line here.
   `tag:ci-deploy`.
 - **Every repository pushes with one registry account.** It may write any
   image and any chart. A chart is therefore taken for its content
-  (`scripts/stage.sh`), never for its tag. An image has no such check: one
+  (`scripts/stage.sh`, compared whole with the pinned commit's copy), never
+  for its tag. An image has no such check: one
   account per repository, each limited to its own `<app>/**`, with the
   platform's account alone on `charts/**`, is the registry's configuration
   and Infisical's (one identity and one folder per repository, since a

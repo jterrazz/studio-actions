@@ -76,10 +76,12 @@ subjects:
 NAMESPACE
 # invariant: the image is deployed BY DIGEST, so two environments each run what they were
 # deployed with, and a later push to any tag changes nothing until the next deploy.
+# value: 10 revisions, so three failed attempts in a row never evict the last good one a
+# `helm rollback` returns to (3 did); the cost is a few Secrets per namespace.
 "$HELM" upgrade --install "$ns" "$chart" \
   -f "$MANIFEST" \
   -f "$context" \
   -n "$ns" \
-  --history-max 3 \
+  --history-max 10 \
   --wait --timeout "$TIMEOUT" --rollback-on-failure
 jq '.outcome = "success"' "$report" > "$report.tmp" && mv "$report.tmp" "$report"
