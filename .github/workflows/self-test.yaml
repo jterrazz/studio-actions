@@ -125,6 +125,49 @@ jobs:
       dockerfile: ""
       mutation: false
 
+  # invariant: the Deploy workflow the apps call, loaded whole at this commit: GitHub checks every
+  # job's inputs and permissions when it loads the file, the `legacy` job and its nested call to
+  # legacy/spwn-web included, so a fault there is red here before an app's Deploy, or spwn-web's,
+  # meets it. A dry run: the fixture's one environment deploys on a `v*` tag, so Plan renders the
+  # manifest and plans nothing, Check runs this repository's make interface, and every job that
+  # would build or deploy skips.
+  # hazard: never on a tag: a `v*` tag would plan the fixture's release environment for real.
+  deploy:
+    name: Deploy · dry run
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/deploy-docker.yaml
+    with:
+      image-name: fixture-app
+      manifest: tests/fixtures/projects/passing/.infrastructure/release-only.yaml
+      dockerfile: ""
+
+  # invariant: what the dry run did, read from the run's own jobs: Plan and Check passed, the v1
+  # Deploy skipped (this is not spwn-web), and nothing built, scanned, deployed or verified.
+  deploy-assert:
+    name: Expect the dry Deploy to deploy nothing
+    needs: deploy
+    runs-on: ubuntu-26.04-arm
+    permissions:
+      actions: read
+    steps:
+      - name: Assert the jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          RUN: ${{ github.run_id }}
+          ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$REPOSITORY/actions/runs/$RUN/attempts/$ATTEMPT/jobs?per_page=100" \
+            --jq '[.jobs[] | select(.name | startswith("Deploy · dry run / ")) | {name: (.name | sub("^Deploy · dry run / "; "")), conclusion}]' > "$RUNNER_TEMP/jobs.json"
+          jq . "$RUNNER_TEMP/jobs.json"
+          jq -e 'map(select(.name == "Plan" or .name == "Check")) | length == 2 and all(.conclusion == "success")' "$RUNNER_TEMP/jobs.json"
+          jq -e 'map(select(.name == "Deploy (v1)")) | length == 1 and all(.conclusion == "skipped")' "$RUNNER_TEMP/jobs.json"
+          jq -e 'map(select(.name | test("^(Build|Scan|Deploy|Verify) "))) | all(.conclusion == "skipped")' "$RUNNER_TEMP/jobs.json"
+
   check-passing:
     name: Check · passing fixture
     runs-on: ubuntu-26.04-arm

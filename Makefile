@@ -1,4 +1,9 @@
-.PHONY: lint test
+.PHONY: build lint test
+
+# invariant: Check's make interface is build, lint and test, and Self-test's dry Deploy runs that
+# Check on this repository: nothing here compiles, so build only says so.
+build:
+	@echo "build: nothing to build"
 
 # hazard: an unpinned `--package` runs whichever release npx resolves on that machine, and a clean
 # tree went red on one older than the content kind; the pin moves when this tree adopts a release.

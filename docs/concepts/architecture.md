@@ -143,18 +143,22 @@ An app's deploy contract is one file, `manifest.yaml`, judged by one chart:
 templates refuse what a schema cannot say (a consumer its provider does not
 admit, a volume that leaves the app's directory, a rule file Grafana would
 refuse). [`scripts/chart.sh`](../../scripts/chart.sh) pins it once, as a pair:
-the version the registry serves, and the commit of the public repository
-that holds that version.
+the version the registry serves, and the digest of its content, the line
+`studio-infrastructure`'s `charts/manifest.digests` records for that version.
+The digest covers every file of the packaged chart, at every depth, with
+nothing excluded.
 
-- **Before a merge**, Check renders the manifest with the commit's copy, in
+- **Before a merge**, Check renders the manifest with the pinned chart, in
   every environment, with what a deploy would hand it and a placeholder
-  digest. It needs no identity, so a pull request's run does it too.
+  digest. It needs no identity, so a pull request's run does it too: it
+  packages the chart of one commit of the public repository, the pin's
+  address, and takes it only when its digest is the pin.
 - **In a Deploy**, Plan renders it the same way before anything builds.
-  Build then pulls the version from the registry and takes it only when it
-  is the commit's copy as `helm package` ships it: both are unpacked and
-  compared whole, every file at every depth, nothing excluded, Chart.yaml as
-  data (`chart_verify`). Every repository pushes to the registry with one
-  account, so a chart is taken for what it contains, never for its tag.
+  Build then pulls the version from the registry and takes it only when its
+  digest is the pin (`chart_verify`); an archive holding a link, or a path
+  that leaves the chart, is refused before it is digested. Every repository
+  pushes to the registry with one account, so a chart is taken for what it
+  contains, never for its tag.
 - **The deployer's part** is [`scripts/context.sh`](../../scripts/context.sh),
   the one place it is built, for the render and for the rollout alike: the
   environment, the image by digest, the repository, and the content of
@@ -163,8 +167,9 @@ that holds that version.
 
 The apps take a newer chart when the pair moves, in one commit here: nothing
 an infrastructure change publishes reaches a deploy before that. The commit
-stays reachable from `studio-infrastructure`'s `main`, or every run fails at
-its first step. A manifest that writes `context`, `defaults` or `global`, or
+the pin names is an address, not a proof: any commit that packages to the
+digest serves, and a docs commit changes no digest. One that does not, or
+that GitHub no longer serves, fails every run at its first step. A manifest that writes `context`, `defaults` or `global`, or
 keeps a folder an older contract read (`application.yaml`, `dashboards/`,
 `alerts/`, `observability/`), is refused.
 

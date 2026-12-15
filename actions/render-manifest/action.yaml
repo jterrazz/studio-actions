@@ -12,8 +12,9 @@ inputs:
 runs:
   using: composite
   steps:
-    # invariant: the chart comes from studio-infrastructure's public repository at the commit
-    # scripts/chart.sh pins, so this needs no identity: a pull request's job renders too.
+    # invariant: the chart is packaged from studio-infrastructure's public repository at the commit
+    # scripts/chart.sh names, and taken only when its digest is the pin, so this needs no
+    # identity: a pull request's job renders too.
     - name: Render
       shell: bash
       env:

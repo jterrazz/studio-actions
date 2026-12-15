@@ -4,9 +4,9 @@
 # points at. A job in a GitHub environment presents a token Infisical does not trust, so it
 # never holds the registry account.
 # hazard: every repository pushes to the registry with one account, so a chart pulled by version
-# alone is whatever the last writer put under it. It is taken only when it is, file for file, the
-# chart of the pinned commit of the public repository, which is also the one Check rendered the
-# manifest with: chart_verify (chart.sh) compares the two whole, excluding nothing.
+# alone is whatever the last writer put under it. It is taken only when its digest, over every
+# file at every depth, is the one scripts/chart.sh pins, which is also the chart Check rendered
+# the manifest with (chart_verify).
 # usage: stage.sh <registry> <digest> <directory>
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -22,9 +22,8 @@ printf '%s' "$DOCKER_REGISTRY_PASSWORD" | "$HELM" registry login "$registry" \
 mkdir -p "$stage"
 "$HELM" pull "oci://$registry/charts/manifest" --version "$CHART_VERSION" --destination "$stage"
 
-source_chart=$(chart_fetch "$RUNNER_TEMP/studio-chart")
-if ! chart_verify "$stage/manifest-$CHART_VERSION.tgz" "$source_chart"; then
-  echo "::error::charts/manifest:$CHART_VERSION in $registry is not the chart of $CHART_REPOSITORY@${CHART_COMMIT:0:7}: nothing deploys through it"
+if ! chart_verify "$stage/manifest-$CHART_VERSION.tgz"; then
+  echo "::error::charts/manifest:$CHART_VERSION in $registry is not the pinned chart, $CHART_DIGEST: nothing deploys through it"
   exit 1
 fi
 

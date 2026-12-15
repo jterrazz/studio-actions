@@ -1,0 +1,42 @@
+# invariant: the fixture manifest with its release environment alone: Self-test's dry Deploy plans
+# nothing from it on any branch, so the whole Deploy workflow loads and no job after Plan runs.
+apiVersion: studio.jterrazz.com/v2
+kind: Application
+identity:
+  name: fixture-app
+  title: Fixture app
+  description: The manifest Self-test renders, with one of everything the deployer hands the chart.
+  owner: studio
+runtime:
+  fixture-app:
+    port: 3000
+    resources:
+      cpu: 50m
+      memory: 128Mi
+    env:
+      GREETING: hello
+    secrets: [API_KEY]
+    mounts:
+      data: /data
+    files:
+      /etc/fixture/settings.json: upstream/settings.json
+storage:
+  data:
+    size: 1Gi
+    path: .
+connections:
+  consumes: [telemetry]
+health:
+  probes:
+    fixture-app:
+      ready: /ready
+      alive: /healthz
+environments:
+  prod:
+    deploy: release
+    connections:
+      exposes:
+        - name: web
+          kind: http
+          host: fixture.jterrazz.com
+          to: [internet]
