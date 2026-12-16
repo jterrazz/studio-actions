@@ -47,6 +47,7 @@ runs:
       env:
         SHA: ${{ inputs.sha }}
       run: |
+        test "$(git rev-parse HEAD)" = "$SHA" || { echo "::error::Checkout differs from plan"; exit 1; }
         echo "tag=sha-${SHA:0:7}" >> "$GITHUB_OUTPUT"
         echo "created=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
 

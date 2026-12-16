@@ -3,31 +3,30 @@
 # every route answers as its `studio.jterrazz.com/smoke-*` annotations say (path, expected codes,
 # Location, method; `smoke-probe: "false"` opts a route out; a route that states nothing is asked
 # GET / and expects 200), the contract studio-infrastructure's platform suite reads too. A
-# namespace whose Deployment no longer runs DIGEST was deployed again since: it is reported as
-# superseded and verified no further. Writes REPORT; exits 1 on a failed rollout or probe.
+# namespace whose Deployment no longer runs DIGEST was deployed again since: it fails Verify before
+# an alias can move. Writes REPORT; exits 1 on a failed rollout or probe.
 # shellcheck disable=SC2016
 set -uo pipefail
 ns="$NAMESPACE"
 jq -n --arg env "$ENVIRONMENT" --arg ns "$ns" '{env: $env, namespace: $ns, ready: null, probes: [], outcome: "failure", superseded: false, promoted: null}' > "$REPORT"
 update() { jq "$@" "$REPORT" > "$REPORT.tmp" && mv "$REPORT.tmp" "$REPORT"; }
 
-rolled=0
-for deployment in $(kubectl get deployments -n "$ns" -o name); do
-  kubectl rollout status "$deployment" -n "$ns" --timeout="${ROLLOUT_TIMEOUT:-120s}" || rolled=1
-done
-ready=$(kubectl get deployments -n "$ns" -o json | jq -r '"\([.items[].status.readyReplicas // 0] | add // 0)/\([.items[].spec.replicas // 0] | add // 0)"')
-update --arg ready "$ready" '.ready = $ready'
+set -e
+deployments=$(kubectl get deployments -n "$ns" -o name)
+[ -n "$deployments" ] || { echo "::error::No Deployment in $ns"; exit 1; }
+while IFS= read -r deployment; do
+  kubectl rollout status "$deployment" -n "$ns" --timeout="${ROLLOUT_TIMEOUT:-120s}"
+done <<< "$deployments"
+snapshot=$(kubectl get deployments -n "$ns" -o json)
+ready=$(jq -r '"\([.items[].status.readyReplicas // 0] | add // 0)/\([.items[].spec.replicas // 0] | add // 0)"' <<< "$snapshot")
+update --arg ready "$ready" --arg digest "$DIGEST" '.ready = $ready | .digest = $digest'
 echo "ready $ready"
-if [ "$rolled" -ne 0 ]; then
-  echo "::error::$ns did not roll out: ready $ready"
+# invariant: an empty or mixed rollout must never authorize promotion.
+expected="$REGISTRY/$IMAGE@$DIGEST"
+jq -e --arg image "$expected" -f "$(dirname "$0")/ready.jq" <<< "$snapshot" >/dev/null || {
+  echo "::error::Incomplete, mixed or superseded rollout in $ns"
   exit 1
-fi
-
-if ! kubectl get deployments -n "$ns" -o json | jq -e --arg digest "$DIGEST" '[.items[].spec.template.spec.containers[].image | endswith($digest)] | any' >/dev/null; then
-  echo "::warning::$ns no longer runs $DIGEST: a newer deploy superseded this one, which neither probes nor moves an alias"
-  update '.superseded = true | .outcome = "success"'
-  exit 0
-fi
+}
 
 # outside: a private host's public CNAME points into the tailnet's *.ts.net zone, which only
 # tailscaled answers and the runner's resolver often never chases; it is resolved here, as
@@ -61,7 +60,7 @@ while read -r route; do
   # value: six tries over about a minute: a route's certificate or its endpoints can trail the
   # rollout by seconds.
   for _ in 1 2 3 4 5 6; do
-    answer=$(curl -s -o /dev/null -X "$method" --max-time 10 "${resolve[@]}" -w '%{http_code} %{redirect_url}' "$url")
+    answer=$(curl -s -o /dev/null -X "$method" --max-time 10 "${resolve[@]}" -w '%{http_code} %{redirect_url}' "$url") || answer="000 "
     status=$((10#${answer%% *})) redirect=${answer#* }
     if jq -e --argjson s "$status" '.expect | index($s) != null' <<< "$route" >/dev/null \
       && { [ -z "$location" ] || [ "$redirect" = "$location" ]; }; then

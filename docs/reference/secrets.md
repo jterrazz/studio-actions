@@ -69,3 +69,12 @@ runtime secrets are, and where they live (`/applications/<app>` in project
 `publish-npm.yaml` hands `npm publish` no token either: its publish job grants
 `id-token: write`, which provenance signs with and npm's trusted publishing
 authenticates with.
+
+## Warning notifications
+
+Install a dedicated Slack incoming webhook in `#alerts-warning` and set
+`ALERTS_WARNING_WEBHOOK_URL` in the calling repository. Call the pinned
+`actions/notify-failure` with that secret as `webhook` in a read-only
+`workflow_run` job on completed Check, Deploy and Watch workflows. Never
+check out a triggering revision. The action accepts only failed runs on
+the same repository's main branch. Slack receives a link to the run.

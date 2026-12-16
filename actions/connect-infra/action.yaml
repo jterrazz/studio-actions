@@ -146,6 +146,13 @@ runs:
         echo "::error::could not resolve $REGISTRY through its CNAME ($target) on the tailnet within 60 s"
         exit 1
 
+    - name: Verify the registry challenge
+      if: inputs.in-environment != 'true'
+      shell: bash
+      env:
+        REGISTRY: ${{ inputs.registry }}
+      run: '"$GITHUB_ACTION_PATH/../../scripts/registry-ready.sh"'
+
     - name: Log in to registry
       if: inputs.in-environment != 'true'
       uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0

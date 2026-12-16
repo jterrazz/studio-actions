@@ -17,3 +17,8 @@ test:
 .PHONY: pin-chart
 pin-chart: ## Pin the chart from its immutable source tag
 	@./scripts/pin-chart.sh "$(VERSION)"
+
+.PHONY: check
+check: lint test
+	actionlint -shellcheck= .github/workflows/*.yaml
+	shellcheck -x -P SCRIPTDIR scripts/*.sh tests/*.sh

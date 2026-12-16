@@ -288,10 +288,33 @@ function mainCheck() {
     }
 }
 
+// invariant: an empty deployment plan can be intentional. A planned environment cannot disappear.
+export function assertDelivered({plan, builds, deploys, verifies}, needs) {
+    if (needs.plan?.result !== 'success') return;
+    if (!Array.isArray(plan?.deployments)) throw new Error('Missing plan report');
+    for (const target of plan.deployments) {
+        const build = builds.find(item => item.sha === target.sha && item.tag === target.tag);
+        const deploy = deploys.find(item => item.env === target.env && item.tag === target.tag);
+        const verify = verifies.find(item => item.env === target.env);
+        if (!['build','scan','deploy','verify'].every(stage => needs[stage]?.result === 'success') ||
+            !build?.digest || deploy?.digest !== build.digest || verify?.digest !== build.digest ||
+            deploy.outcome !== 'success' || verify.outcome !== 'success' || verify.superseded) {
+            throw new Error(`Incomplete delivery of ${target.env}. Inspect the plan, rollout and verification digests.`);
+        }
+    }
+}
+
 function main() {
     const env = process.env;
     const reports = readReports(env.REPORT_DIR);
     const needs = JSON.parse(env.NEEDS || '{}');
+    try {
+        assertDelivered(reports, needs);
+    } catch (error) {
+        console.log(`::error::${error.message}`);
+        process.exitCode = 1;
+        needs.verify = { result: 'failure' };
+    }
     const markdown = render(reports, needs, {
         message: env.COMMIT_MESSAGE,
         actor: env.ACTOR,

@@ -121,7 +121,11 @@ Plan ─┬─ Check ───────────────────�
 **Concurrency.** Deploys queue per app and environment and are never
 cancelled; GitHub keeps the newest pending one, so a run waiting behind a
 deploy gives way to a newer commit. A Verify that finds its namespace already
-running a newer digest reports itself superseded and moves no alias.
+running a newer digest fails closed and moves no alias. Verify checks the
+deployment receipt, every requested replica and every application container.
+Summary requires matching build, deploy and verify reports for every planned
+target. An empty plan can finish without these reports. Before registry login,
+an anonymous TLS request must return the registry challenge (401).
 
 | Input                      | Default                            | Effect                                                            |
 | -------------------------- | ---------------------------------- | ----------------------------------------------------------------- |

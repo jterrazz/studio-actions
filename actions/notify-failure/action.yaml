@@ -1,0 +1,14 @@
+name: Notify failure
+description: Report a failed main workflow to the dedicated warning webhook
+inputs:
+  webhook:
+    description: Incoming webhook installed in the warning channel
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Report the failed run
+      shell: bash
+      env:
+        ALERTS_WARNING_WEBHOOK_URL: ${{ inputs.webhook }}
+      run: node "$GITHUB_ACTION_PATH/../../scripts/notify-failure.mjs"
