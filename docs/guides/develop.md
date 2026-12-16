@@ -11,7 +11,7 @@ rules the layout holds to, and what has to move in step.
 | ------------------------------------------------ | ----------------------------------------------------------------------- |
 | What a check runs, installs or records           | `actions/check/action.yaml`, `scripts/{gate,install,mutation,hadolint}.sh` |
 | What a Deploy builds, and where it deploys       | `scripts/plan.mjs`                                                      |
-| Which chart the apps deploy through              | `scripts/chart.sh`: the version and the digest, together                |
+| Which chart the apps deploy through              | `chart.lock`: the version and the digest, together                |
 | How a manifest is judged, and what a deploy hands the chart | `scripts/manifest.sh`, `deployer/context.sh` in the pinned chart                  |
 | How an environment is rolled out                 | `scripts/rollout.sh`, `scripts/stage.sh`                                |
 | The order and the jobs of a Deploy               | `.github/workflows/deploy-docker.yaml`                                  |
@@ -56,10 +56,11 @@ rules the layout holds to, and what has to move in step.
   renamed in the other two.
 - The summary's format is pinned by `tests/summary.test.mjs`; a change to the
   renderer changes those assertions on purpose.
-- `scripts/chart.sh` names a version and its digest, a line of
+- `chart.lock` names a version and its digest, a line of
   `studio-infrastructure`'s `charts/manifest.digests`; one moves with the
-  other, and with the commit Check packages the chart from, and the run's
-  first step fails when they disagree.
+  other. Run `make pin-chart VERSION=<version>` after the infrastructure
+  pipeline publishes `manifest-v<version>`. Check packages that tag and
+  verifies the digest before rendering.
 - `scripts/helm.sh` names a version and its checksums; Renovate moves the
   version, the checksums follow by hand.
 

@@ -5,7 +5,7 @@
 # never holds the registry account.
 # hazard: every repository pushes to the registry with one account, so a chart pulled by version
 # alone is whatever the last writer put under it. It is taken only when its digest, over every
-# file at every depth, is the one scripts/chart.sh pins, which is also the chart Check rendered
+# file at every depth, is the one chart.lock pins, which is also the chart Check rendered
 # the manifest with (chart_verify).
 # usage: stage.sh <registry> <digest> <directory>
 set -euo pipefail

@@ -63,18 +63,18 @@ chart_pinned() {
   local chart="$1" what="$2" digest version
   digest=$(chart_digest "$chart") || return 1
   if [ "$digest" != "$CHART_DIGEST" ]; then
-    echo "::error::$what has digest $digest; scripts/chart.sh pins charts/manifest $CHART_VERSION at $CHART_DIGEST" >&2
+    echo "::error::$what has digest $digest; chart.lock pins charts/manifest $CHART_VERSION at $CHART_DIGEST" >&2
     return 1
   fi
   version=$(yq '.version' "$chart/Chart.yaml")
   if [ "$version" != "$CHART_VERSION" ]; then
-    echo "::error::$what is chart $version; scripts/chart.sh pins $CHART_VERSION: the version and the digest move together" >&2
+    echo "::error::$what is chart $version; chart.lock pins $CHART_VERSION: the version and the digest move together" >&2
     return 1
   fi
 }
 
 # invariant: the pinned chart as Check renders with it, under <directory>, once per job; prints
-# its path. The pinned commit's chart is fetched (one shallow fetch of one commit, with no
+# its path. The tagged chart is fetched (one shallow fetch of its commit, with no
 # credential: the repository is public), packaged by the pinned helm, unpacked, and taken only
 # when it is the pin: what renders is the package, never the source tree. Needs HELM (helm.sh).
 chart_fetch() {

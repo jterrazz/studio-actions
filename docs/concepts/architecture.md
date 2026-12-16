@@ -141,7 +141,7 @@ An app's deploy contract is one file, `manifest.yaml`, judged by one chart:
 `studio-infrastructure`'s `charts/manifest`, whose schema is strict and whose
 templates refuse what a schema cannot say (a consumer its provider does not
 admit, a volume that leaves the app's directory, a rule file Grafana would
-refuse). [`scripts/chart.sh`](../../scripts/chart.sh) pins it once, as a pair:
+refuse). [`chart.lock`](../../chart.lock) pins it once, as a pair:
 the version the registry serves, and the digest of its content, the line
 `studio-infrastructure`'s `charts/manifest.digests` records for that version.
 The digest covers every file of the packaged chart, at every depth, with
@@ -150,8 +150,8 @@ nothing excluded.
 - **Before a merge**, Check renders the manifest with the pinned chart, in
   every environment, with what a deploy would hand it and a placeholder
   digest. It needs no identity, so a pull request's run does it too: it
-  packages the chart of one commit of the public repository, the pin's
-  address, and takes it only when its digest is the pin.
+  packages `manifest-v<version>` from the public repository and verifies
+  the digest against `chart.lock`.
 - **Its hosts are granted**: each host a release routes is checked against
   `applications` in `studio-infrastructure`'s `policy/applications.yaml`
   at `main`, which the cluster's ownership policy enforces at install. This is

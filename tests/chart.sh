@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# invariant: the pin of scripts/chart.sh, held against its own chart and against archives built
+# invariant: the pin in chart.lock, held against its own chart and against archives built
 # here from it. The pinned commit packages to the pinned digest (chart_fetch), and the same
 # commit under another digest is refused. chart_verify takes the honest archive only: a file
 # planted at any depth (a templates/Chart.yaml, which an exclusion by name once let through,
