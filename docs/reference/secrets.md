@@ -8,6 +8,7 @@ accepts it; the calling job only grants
 | Service       | What the token is exchanged for                                          | Where                                                  |
 | ------------- | ------------------------------------------------------------------------- | ------------------------------------------------------ |
 | Infisical     | The registry account, `REGISTRY_PUSH_USERNAME` and `REGISTRY_PUSH_PASSWORD`, read from project `studio-ci`, environment `prod`, path `/` | `connect-infra`, machine identity with OIDC auth       |
+| Infisical     | The Slack webhook, `ALERTS_WARNING_WEBHOOK_URL`, from the same project, environment and path | `notify-failure`, same OIDC identity |
 | Tailscale     | A node key tagged `tag:ci`, through a trust credential                   | `connect-infra`                                        |
 | The cluster   | The user `github:jterrazz/<repo>`, audience `studio-infrastructure`      | `connect-cluster`, an exec plugin minting fresh tokens |
 
@@ -69,3 +70,23 @@ runtime secrets are, and where they live (`/applications/<app>` in project
 `publish-npm.yaml` hands `npm publish` no token either: its publish job grants
 `id-token: write`, which provenance signs with and npm's trusted publishing
 authenticates with.
+
+## Warning notifications
+
+On 16 December 2026 the studio chose direct delivery so a cluster outage
+cannot silence CI. Rotate the incoming webhook for `#alerts-warning` once
+in Infisical at `studio-ci`, environment `prod`, path `/`. No repository
+needs a GitHub secret for it. The identity can read the entire project.
+Each action requests its own keys by name to keep the webhook out of
+registry jobs and both registry accounts out of the warning job.
+
+Follow [Warn](../../.github/workflows/warn.yaml) for each caller. Listen for
+completed runs of its own workflows on `main`. Grant only `id-token: write`
+and call the pinned `notify-failure` action without checking out the failed
+revision. Slack receives a link to the failed run. A cancellation or a run
+that never started sends nothing.
+
+To test delivery, dispatch Warn on `main` in studio-actions with the test
+box checked. One step fails on purpose. The next sends a message marked
+TEST and confirms Slack returned HTTP 200 and `ok`. Start a new dispatch
+for another test. A rerun cannot repeat the test.
