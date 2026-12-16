@@ -139,6 +139,20 @@ jobs:
     permissions:
       contents: read
       id-token: write
+    uses: ./.github/workflows/deploy.yaml
+    with:
+      image-name: fixture-app
+      manifest: tests/fixtures/projects/passing/.infrastructure/release-only.yaml
+      dockerfile: ""
+      grants: tests/fixtures/grants.yaml
+
+  # hazard: temporary, with deploy-docker.yaml: the alias runs the same dry run through deploy.yaml.
+  deploy-alias:
+    name: Deploy alias · dry run
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    permissions:
+      contents: read
+      id-token: write
     uses: ./.github/workflows/deploy-docker.yaml
     with:
       image-name: fixture-app
@@ -150,7 +164,7 @@ jobs:
   # nothing built, scanned, deployed or verified.
   deploy-assert:
     name: Expect the dry Deploy to deploy nothing
-    needs: deploy
+    needs: [deploy, deploy-alias]
     runs-on: ubuntu-26.04-arm
     permissions:
       actions: read
@@ -163,11 +177,14 @@ jobs:
           ATTEMPT: ${{ github.run_attempt }}
         run: |
           set -euo pipefail
-          gh api "repos/$REPOSITORY/actions/runs/$RUN/attempts/$ATTEMPT/jobs?per_page=100" \
-            --jq '[.jobs[] | select(.name | startswith("Deploy · dry run / ")) | {name: (.name | sub("^Deploy · dry run / "; "")), conclusion}]' > "$RUNNER_TEMP/jobs.json"
-          jq . "$RUNNER_TEMP/jobs.json"
-          jq -e 'map(select(.name == "Plan" or .name == "Check")) | length == 2 and all(.conclusion == "success")' "$RUNNER_TEMP/jobs.json"
-          jq -e 'map(select(.name | test("^(Build|Scan|Deploy|Verify) "))) | all(.conclusion == "skipped")' "$RUNNER_TEMP/jobs.json"
+          gh api "repos/$REPOSITORY/actions/runs/$RUN/attempts/$ATTEMPT/jobs?per_page=100" > "$RUNNER_TEMP/run.json"
+          # invariant: the same jobs through deploy.yaml and through its alias (one level deeper).
+          for prefix in "Deploy · dry run / " "Deploy alias · dry run / Deploy / "; do
+            jq --arg p "$prefix" '[.jobs[] | select(.name | startswith($p)) | {name: (.name | ltrimstr($p)), conclusion}]' "$RUNNER_TEMP/run.json" > "$RUNNER_TEMP/jobs.json"
+            jq . "$RUNNER_TEMP/jobs.json"
+            jq -e 'map(select(.name == "Plan" or .name == "Check")) | length == 2 and all(.conclusion == "success")' "$RUNNER_TEMP/jobs.json"
+            jq -e 'map(select(.name | test("^(Build|Scan|Deploy|Verify) "))) | all(.conclusion == "skipped")' "$RUNNER_TEMP/jobs.json"
+          done
 
   check-passing:
     name: Check · passing fixture

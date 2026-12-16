@@ -14,7 +14,7 @@ rules the layout holds to, and what has to move in step.
 | Which chart the apps deploy through              | `chart.lock`: the version and the digest, together                |
 | How a manifest is judged, and what a deploy hands the chart | `scripts/manifest.sh`, `deployer/context.sh` in the pinned chart                  |
 | How an environment is rolled out                 | `scripts/rollout.sh`, `scripts/stage.sh`                                |
-| The order and the jobs of a Deploy               | `.github/workflows/deploy-docker.yaml`                                  |
+| The order and the jobs of a Deploy               | `.github/workflows/deploy.yaml`                                  |
 | One step of a Deploy                             | its action: `build-image`, `scan-image`, `deploy-app`, `verify-app`, `prune-images` |
 | The summary a Deploy ends on                     | `scripts/summary.mjs`                                                   |
 | `npm publish`, or the Go cross-compile           | `.github/workflows/publish-npm.yaml`, `publish-go.yaml`                 |

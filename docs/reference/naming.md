@@ -12,7 +12,7 @@ wherever it comes from.
 | Job id           | short, the displayed name in lowercase                            | `deploy` shows as Deploy / Plan                  |
 | Step             | imperative verb and object, sentence case, four words at most     | Check out, Build image, Roll out                 |
 | Composite action | verb-object, kebab-case                                           | `scan-image`, `connect-infra`                    |
-| Shared workflow  | the family, then what it serves when there are several            | `deploy-docker.yaml`, `publish-npm.yaml`         |
+| Shared workflow  | the family, then what it serves when there are several            | `deploy.yaml` (one), `publish-npm.yaml`       |
 | Emoji            | in a summary only, for a state (✅ ⚠️ ❌), never in a name         |                                                  |
 
 A caller's job id is the prefix GitHub writes before every job of the shared

@@ -1,6 +1,6 @@
 ---
 name: studio-workflows
-description: "Shared CI/CD workflows for jterrazz projects: the Check, Deploy, Publish and Watch families (check.yaml, deploy-docker.yaml, publish-npm.yaml, publish-go.yaml). Use when setting up GitHub Actions, configuring CI, deploying or publishing, reading a run's summary, or debugging a workflow failure in a jterrazz repo."
+description: "Shared CI/CD workflows for jterrazz projects: the Check, Deploy, Publish and Watch families (check.yaml, deploy.yaml, publish-npm.yaml, publish-go.yaml). Use when setting up GitHub Actions, configuring CI, deploying or publishing, reading a run's summary, or debugging a workflow failure in a jterrazz repo."
 ---
 
 # studio-workflows
@@ -13,7 +13,7 @@ pipeline.
 
 Callers reference `@main`, so a change here lands on every repository's next
 run; the ref after `@` is the whole pipeline, so a branch or a commit there
-runs that one's actions. The shared workflows are `check`, `deploy-docker`,
+runs that one's actions. The shared workflows are `check`, `deploy`,
 `publish-npm` and `publish-go`; the composite actions are `check`,
 `render-manifest`, `plan-deploy`, `connect-infra`, `connect-cluster`,
 `build-image`, `scan-image`, `stage-deploy`, `deploy-app`, `verify-app`,

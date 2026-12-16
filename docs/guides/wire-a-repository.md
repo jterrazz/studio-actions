@@ -90,7 +90,7 @@ jobs:
         permissions:
             contents: read
             id-token: write
-        uses: jterrazz/studio-actions/.github/workflows/deploy-docker.yaml@main
+        uses: jterrazz/studio-actions/.github/workflows/deploy.yaml@main
         with:
             image-name: my-app
 ```
@@ -157,7 +157,7 @@ included, so a caller that wants a frozen one writes a commit instead, and a
 change here is tried in one repository by writing its branch:
 
 ```yaml
-uses: jterrazz/studio-actions/.github/workflows/deploy-docker.yaml@<branch or commit>
+uses: jterrazz/studio-actions/.github/workflows/deploy.yaml@<branch or commit>
 ```
 
 ## A probe of its own

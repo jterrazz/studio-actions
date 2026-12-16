@@ -13,7 +13,7 @@ copy.
 | Docs                             | `make lint`: the manual's layout, prose and links, every comment's kind, the names and the secrets             |
 | Scripts                          | actionlint over the workflows, shellcheck over `scripts/` and `tests/`, the unit tests, and `plan-deploy` on a fixture manifest |
 | Manifest · fixtures              | `tests/chart.sh`: the source tag packages to the pinned digest, and Build's check takes the honest archive only, a file planted at any depth, changed or missing, a link and a path leaving the chart refused; `render-manifest` on the passing fixture's manifest; `tests/manifests.sh`: its dashboard, rule group and `files` source are in the render, and every unit of `tests/fixtures/units/` is refused in words that name its fault, a host `tests/fixtures/grants.yaml` does not grant included; the deploy context `deployer/context.sh` in the pinned chart writes |
-| Deploy · dry run                 | `deploy-docker.yaml` itself, loaded whole at this commit, on a fixture whose one environment deploys on a tag: Plan renders and plans nothing, Check runs this repository's `make build`, `lint` and `test` |
+| Deploy · dry run                 | `deploy.yaml` itself, loaded whole at this commit, on a fixture whose one environment deploys on a tag: Plan renders and plans nothing, Check runs this repository's `make build`, `lint` and `test` |
 | Expect the dry Deploy to deploy nothing | read from the run's jobs: Plan and Check passed, and no Build, Scan, Deploy or Verify ran |
 | Workflow / Check                 | the shared `check.yaml` itself, called at this commit: it fetches its own pipeline beside the workspace and runs the check, Manifest pass included, as it does in a caller |
 | Check · passing fixture          | `actions/check` on `tests/fixtures/projects/passing`: every pass recorded green, hadolint's warning as a note, the manifest rendered, mutation run |
@@ -45,7 +45,7 @@ directory named: `HELM=$(command -v helm) RUNNER_TEMP=$(mktemp -d) tests/manifes
 
 A Deploy needs the tailnet, the registry and the cluster, which only a
 caller's identity is trusted with, on `main` or a `v*` tag. So the jobs of
-`deploy-docker.yaml` that connect are proven by their parts here, the
+`deploy.yaml` that connect are proven by their parts here, the
 workflow as a whole by the dry run (it loads, plans and checks), and a
 deploy by a real run:
 

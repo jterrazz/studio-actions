@@ -14,7 +14,7 @@ same name in every repository.
 | Family  | Caller file    | Runs on                                          | Shared workflow                       |
 | ------- | -------------- | ------------------------------------------------ | ------------------------------------- |
 | Check   | `check.yaml`   | a pull request; a push to `main` for a library   | `check.yaml`                          |
-| Deploy  | `deploy.yaml`  | a push to `main`, a `v*` tag, the weekly rebuild | `deploy-docker.yaml`                  |
+| Deploy  | `deploy.yaml`  | a push to `main`, a `v*` tag, the weekly rebuild | `deploy.yaml`                  |
 | Publish | `publish.yaml` | a GitHub Release (npm) or a `v*` tag (Go)        | `publish-npm.yaml`, `publish-go.yaml` |
 | Watch   | `watch.yaml`   | a schedule                                       | none: a probe is the repository's own |
 
@@ -79,7 +79,7 @@ measured by no later run, so it queues in a group of its own commit.
 
 ## The Deploy
 
-`deploy-docker.yaml` builds an app's image and deploys it to the cluster
+`deploy.yaml` builds an app's image and deploys it to the cluster
 [jterrazz/studio-infrastructure](https://github.com/jterrazz/studio-infrastructure)
 runs, through its manifest chart.
 
