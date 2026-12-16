@@ -18,16 +18,15 @@
 # registry, so it packages that commit's copy and takes it only when its digest is the pin. Any
 # commit of the public repository that packages to the digest serves; a sentence of the chart's
 # README changes nothing (its .helmignore keeps the manual out of the package).
-# value: cc8052d is the commit that records 2.3.0, on studio-infrastructure's pull request #35,
-# which merges with a merge commit so main keeps it reachable. Squashed, the pin moves to the
-# commit of main that records 2.3.0; the digest does not move.
+# value: cfe02f6 records 2.3.1 on studio-infrastructure#43. Its catalog identifies the
+# health relay by namespace and unit so only its pods may dial the verdict listener.
 # Sourced: it defines the pin, `chart_fetch <directory>`, `chart_verify <archive>` and
 # `chart_digest <unpacked chart>`.
 export CHART_REPOSITORY="jterrazz/studio-infrastructure"
 export CHART_PATH="src/kubernetes/charts/manifest"
-export CHART_VERSION="2.3.0"
-export CHART_DIGEST="sha256:c5a198f87ba13479b6beca20698f49c6b984b19d36be64a93c21efaa7b9768be"
-export CHART_COMMIT="cc8052dc5842f9647b7d4a2bd8286da46825ca0c"
+export CHART_VERSION="2.3.1"
+export CHART_DIGEST="sha256:7ae31ec56fd619005e3f1ad8083d773a40ff70d16f0313c36b0daae67f9b4345"
+export CHART_COMMIT="cfe02f6ca513ef5d5e3c78fd427fb9c1321dee87"
 
 # outside: sha256sum on Linux, shasum on macOS: the same output format.
 if command -v sha256sum > /dev/null 2>&1; then chart_sha=(sha256sum); else chart_sha=(shasum -a 256); fi
