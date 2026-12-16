@@ -1,6 +1,13 @@
-name: Warn on main failure
+name: Warn
 
 on:
+    workflow_dispatch:
+        inputs:
+            test:
+                description: Send one marked test to Slack after a controlled failure
+                type: boolean
+                required: true
+                default: false
     workflow_run:
         workflows: [Self-test]
         branches: [main]
@@ -10,9 +17,25 @@ permissions: {}
 
 jobs:
     warn:
-        if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.event != 'pull_request'
+        name: Warn
+        if: >-
+            (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+             inputs.test && github.run_attempt == '1') ||
+            (github.event.workflow_run.conclusion == 'failure' &&
+             github.event.workflow_run.head_repository.full_name == github.repository &&
+             contains(fromJSON('["push","schedule","workflow_dispatch","workflow_run"]'), github.event.workflow_run.event))
+        permissions:
+            id-token: write
         runs-on: ubuntu-26.04-arm
         steps:
-            - uses: jterrazz/studio-actions/actions/notify-failure@39bff66098769d2292a5f6e9451caec3497cd5f6
-              with:
-                  webhook: ${{ secrets.ALERTS_WARNING_WEBHOOK_URL }}
+            # invariant: a dispatch exercises the delivery path only after a real step failure.
+            - name: Simulate CI failure
+              id: simulate
+              if: github.event_name == 'workflow_dispatch'
+              continue-on-error: true
+              run: exit 1
+
+            # hazard: a workflow_run job has OIDC access. Never check out the triggering revision.
+            - name: Notify Slack
+              if: github.event_name == 'workflow_run' || steps.simulate.outcome == 'failure'
+              uses: jterrazz/studio-actions/actions/notify-failure@99eb97dcef62d1f001422dee5561c4f99dde978b
