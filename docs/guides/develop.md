@@ -12,7 +12,7 @@ rules the layout holds to, and what has to move in step.
 | What a check runs, installs or records           | `actions/check/action.yaml`, `scripts/{gate,install,mutation,hadolint}.sh` |
 | What a Deploy builds, and where it deploys       | `scripts/plan.mjs`                                                      |
 | Which chart the apps deploy through              | `scripts/chart.sh`: the version and the digest, together                |
-| How a manifest is judged, and what a deploy hands the chart | `scripts/manifest.sh`, `scripts/context.sh`                  |
+| How a manifest is judged, and what a deploy hands the chart | `scripts/manifest.sh`, `deployer/context.sh` in the pinned chart                  |
 | How an environment is rolled out                 | `scripts/rollout.sh`, `scripts/stage.sh`                                |
 | The order and the jobs of a Deploy               | `.github/workflows/deploy-docker.yaml`                                  |
 | One step of a Deploy                             | its action: `build-image`, `scan-image`, `deploy-app`, `verify-app`, `prune-images` |

@@ -7,8 +7,9 @@ identity:
   description: The shared manifest Self-test renders, one release for every environment.
   owner: studio
 
-scope: shared
-deploy: push
+environments:
+  prod:
+    deploy: push
 
 runtime:
   fixture-shared:

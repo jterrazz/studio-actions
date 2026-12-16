@@ -25,10 +25,10 @@ else
   failed=1
 fi
 
-# invariant: a shared app renders once, as release and namespace <app>.
+# invariant: a production-only app renders once, as <app>-prod.
 shared="$here/fixtures/projects/shared/.infrastructure/manifest.yaml"
 if "$gate" "$shared" fixture-shared; then
-  grep -q '^  namespace: fixture-shared$' "$RUNNER_TEMP/studio-render/fixture-shared.yaml" \
+  grep -q '^  namespace: fixture-shared-prod$' "$RUNNER_TEMP/studio-render/fixture-shared-prod.yaml" \
     || { echo "✗ the shared fixture does not render in namespace fixture-shared"; failed=1; }
 else
   echo "✗ the shared fixture is refused"

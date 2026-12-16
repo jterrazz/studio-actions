@@ -81,10 +81,10 @@ test('a tag on an app with no release environment deploys nothing', () => {
     assert.deepEqual(result.deployments, []);
 });
 
-test('a shared app deploys as the one environment `shared`', () => {
+test('a production-only app deploys to prod', () => {
     const result = plan({ manifest: manifest('shared'), event: 'workflow_dispatch', ref: 'refs/heads/main', refName: 'main', sha: SHA });
 
-    assert.deepEqual(result.deployments.map((d) => [d.env, d.alias]), [['shared', 'latest']]);
+    assert.deepEqual(result.deployments.map((d) => [d.env, d.alias]), [['prod', 'latest']]);
 });
 
 test('an environment naming neither deploy value fails the plan, naming each one', () => {

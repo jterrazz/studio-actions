@@ -13,3 +13,7 @@ lint:
 # invariant: the unit tests Self-test runs; Node alone, no dependency to install.
 test:
 	node --test tests/*.test.mjs
+
+.PHONY: pin-chart
+pin-chart: ## Pin the chart from its immutable source tag
+	@./scripts/pin-chart.sh "$(VERSION)"

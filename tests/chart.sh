@@ -19,7 +19,9 @@ failed=0
 say() { if [ "$1" = "$2" ]; then echo "✓ $3 is $2"; else echo "✗ $3 is $2, expected $1"; failed=1; fi; }
 
 chart=$(chart_fetch "$RUNNER_TEMP/studio-chart") || exit 1
-echo "✓ $CHART_REPOSITORY@${CHART_COMMIT:0:7} packages to $CHART_DIGEST"
+echo "✓ $CHART_REPOSITORY@$CHART_TAG packages to $CHART_DIGEST"
+record="$RUNNER_TEMP/studio-chart/source/$CHART_PATH.digests"
+test "$(awk -v v="$CHART_VERSION" '$1==v {print $2}' "$record")" = "$CHART_DIGEST" || exit 1
 if (CHART_DIGEST="sha256:$(printf '0%.0s' {1..64})" && chart_fetch "$RUNNER_TEMP/studio-chart") > /dev/null 2>&1; then got=taken; else got=refused; fi
 say refused "$got" "the pinned commit under another digest"
 

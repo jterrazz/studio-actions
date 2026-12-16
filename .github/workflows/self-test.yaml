@@ -108,7 +108,7 @@ jobs:
       - name: Assert the deploy context
         run: |
           set -euo pipefail
-          scripts/context.sh tests/fixtures/projects/passing/.infrastructure/manifest.yaml prod \
+          bash "$RUNNER_TEMP/studio-chart/chart/manifest/deployer/context.sh" tests/fixtures/projects/passing/.infrastructure/manifest.yaml prod \
             "registry.internal.jterrazz.com/fixture-app@sha256:$(printf 'a%.0s' {1..64})" jterrazz/fixture-app > "$RUNNER_TEMP/context.json"
           jq -e '.context | .environment == "prod" and .repository == "jterrazz/fixture-app"
             and (.telemetry.dashboards | keys) == ["service"]
