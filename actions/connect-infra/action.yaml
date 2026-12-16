@@ -151,5 +151,5 @@ runs:
       uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
       with:
         registry: ${{ inputs.registry }}
-        username: ${{ env.REGISTRY_PUSH_USERNAME || env.DOCKER_REGISTRY_USERNAME }}
-        password: ${{ env.REGISTRY_PUSH_PASSWORD || env.DOCKER_REGISTRY_PASSWORD }}
+        username: ${{ env.REGISTRY_PUSH_USERNAME }}
+        password: ${{ env.REGISTRY_PUSH_PASSWORD }}

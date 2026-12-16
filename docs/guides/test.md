@@ -24,8 +24,8 @@ copy.
 The unit tests (`node --test tests/*.test.mjs`, no dependency to install)
 cover three decisions:
 
-- **The registry account** for curl and Helm, with both sets of keys,
-  either set alone, and no usable pair.
+- **The registry account** for curl and Helm, with a complete push
+  pair, empty fields and missing keys.
 - **The plan**, over the manifests in `tests/fixtures/manifests/`: a push, a
   `v*` tag, the weekly schedule (both builds, and one when `main` is the newest
   tag), a tag with no release environment, a dispatch on a branch (nothing
