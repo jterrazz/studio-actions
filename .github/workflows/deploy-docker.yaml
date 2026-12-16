@@ -32,7 +32,7 @@ on:
         default: "Dockerfile"
         type: string
       grants:
-        description: A stand-in for studio-infrastructure's charts/cluster/values.yaml, whose applicationHosts each routed host is checked against, relative to the workspace (the self-test's fixtures alone; empty reads its main)
+        description: A stand-in for studio-infrastructure's policy/applications.yaml, whose hosts each routed host is checked against, relative to the workspace (the self-test's fixtures alone; empty reads its main)
         default: ""
         type: string
 

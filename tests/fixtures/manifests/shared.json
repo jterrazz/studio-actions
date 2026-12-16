@@ -4,6 +4,5 @@
     "identity": {
         "name": "studio-alerts"
     },
-    "scope": "shared",
-    "deploy": "push"
+    "environments": { "prod": { "deploy": "push" } }
 }

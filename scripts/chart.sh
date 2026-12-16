@@ -14,18 +14,17 @@
 # hazard: the version and the digest move together, in one commit here, copied from a line of
 # charts/manifest.digests: a pair no line records fails every Build at its pull, and a digest the
 # commit below does not package to fails every run at its first step.
-# value: CHART_COMMIT is an address, not a proof: Check needs the chart's source and reaches no
+# value: CHART_TAG is an address, not a proof: Check needs the chart's source and reaches no
 # registry, so it packages that commit's copy and takes it only when its digest is the pin. Any
 # commit of the public repository that packages to the digest serves; a sentence of the chart's
 # README changes nothing (its .helmignore keeps the manual out of the package).
-# value: 11a8e64 records 2.9.0 on studio-infrastructure#98 after the gateway and OS retirements.
-# Sourced: it defines the pin, `chart_fetch <directory>`, `chart_verify <archive>` and
-# `chart_digest <unpacked chart>`.
+# invariant: the tag addresses the source. Its packaged digest proves the content.
 export CHART_REPOSITORY="jterrazz/studio-infrastructure"
 export CHART_PATH="src/kubernetes/charts/manifest"
-export CHART_VERSION="2.9.0"
-export CHART_DIGEST="sha256:770c5afaf8dd96b43bbb95f00d258eeb788100e8f60fb8eacccc369ec5b61b62"
-export CHART_COMMIT="11a8e64d4fae9ef2aabf96d92eebe787fa377b57"
+read -r CHART_VERSION CHART_DIGEST < "$(dirname "${BASH_SOURCE[0]}")/../chart.lock"
+[[ $CHART_VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && $CHART_DIGEST =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1
+export CHART_VERSION CHART_DIGEST
+export CHART_TAG="manifest-v$CHART_VERSION"
 
 # outside: sha256sum on Linux, shasum on macOS: the same output format.
 if command -v sha256sum > /dev/null 2>&1; then chart_sha=(sha256sum); else chart_sha=(shasum -a 256); fi
@@ -83,14 +82,14 @@ chart_fetch() {
   if [ ! -f "$chart/Chart.yaml" ]; then
     rm -rf "$directory"
     git init -q "$source"
-    git -C "$source" fetch -q --depth 1 "https://github.com/$CHART_REPOSITORY" "$CHART_COMMIT" || return 1
+    git -C "$source" fetch -q --depth 1 "https://github.com/$CHART_REPOSITORY" "refs/tags/$CHART_TAG" || return 1
     git -C "$source" sparse-checkout set "$CHART_PATH"
     git -C "$source" checkout -q FETCH_HEAD
     mkdir -p "$directory/package"
     "$HELM" package "$source/$CHART_PATH" --destination "$directory/package" > /dev/null || return 1
     chart_unpack "$directory/package"/*.tgz "$directory/chart" || return 1
   fi
-  chart_pinned "$chart" "$CHART_REPOSITORY@${CHART_COMMIT:0:7}'s charts/manifest, packaged" || return 1
+  chart_pinned "$chart" "$CHART_REPOSITORY@$CHART_TAG's charts/manifest, packaged" || return 1
   echo "$chart"
 }
 

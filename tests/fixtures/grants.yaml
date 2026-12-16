@@ -1,5 +1,7 @@
-# invariant: the self-test's stand-in for studio-infrastructure's charts/cluster/values.yaml, the
+# invariant: the self-test's stand-in for studio-infrastructure's policy/applications.yaml, the
 # part scripts/manifest.sh reads (STUDIO_GRANTS): the hosts each fixture app is granted.
-applicationHosts:
-  fixture-app: [fixture.staging.jterrazz.com, fixture.jterrazz.com]
-  fixture-shared: [fixture-shared.internal.jterrazz.com]
+applications:
+  fixture-app:
+    hosts: [fixture.staging.jterrazz.com, fixture.jterrazz.com]
+  fixture-shared:
+    hosts: [fixture-shared.internal.jterrazz.com]

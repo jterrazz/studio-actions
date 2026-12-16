@@ -97,8 +97,7 @@ Plan ─┬─ Check ───────────────────�
   HEAD for the `push` environments and the newest `v*` tag for the `release`
   ones, so a release environment takes its base image's patches though nobody
   tags. Any other ref, a dispatch on a branch, deploys nothing: the cluster
-  admits CI from `main` and `v*` tags alone. A shared app (`scope: shared`)
-  deploys as the one environment `shared`. An environment naming neither
+  admits CI from `main` and `v*` tags alone. An environment naming neither
   value fails the run here.
 - **Check** runs `actions/check` beside the build: the image builds while the
   tests run, and deploys only if both pass.
@@ -154,7 +153,7 @@ nothing excluded.
   packages the chart of one commit of the public repository, the pin's
   address, and takes it only when its digest is the pin.
 - **Its hosts are granted**: each host a release routes is checked against
-  `applicationHosts` in `studio-infrastructure`'s `charts/cluster/values.yaml`
+  `applications` in `studio-infrastructure`'s `policy/applications.yaml`
   at `main`, which the cluster's ownership policy enforces at install. This is
   the consumer side of the chart's contract: the platform keeps no copy of an
   app's manifest, so the app's own run is where its manifest meets the
@@ -165,7 +164,7 @@ nothing excluded.
   that leaves the chart, is refused before it is digested. Every repository
   pushes to the registry with one account, so a chart is taken for what it
   contains, never for its tag.
-- **The deployer's part** is [`scripts/context.sh`](../../scripts/context.sh),
+- **The deployer's part** is the chart's `deployer/context.sh`,
   the one place it is built, for the render and for the rollout alike: the
   environment, the image by digest, the repository, and the content of
   `telemetry/dashboards/*.json`, `telemetry/alerts/*.yaml` and every

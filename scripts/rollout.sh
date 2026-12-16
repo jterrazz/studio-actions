@@ -18,19 +18,20 @@ if [ "$app" != "$IMAGE" ]; then
   echo "::error file=$MANIFEST::identity.name ($app) differs from image-name ($IMAGE): the namespace, the secrets folder and the image must share the app's one name"
   exit 1
 fi
-# invariant: <app>-<env>, or <app> for a shared app: the one name of the namespace, the release,
-# and the directory its volumes are under.
-if [ "$ENVIRONMENT" = "shared" ]; then
-  ns="$IMAGE"
-  scope_label="studio.jterrazz.com/scope: shared"
-else
-  ns="${IMAGE}-${ENVIRONMENT}"
-  scope_label="studio.jterrazz.com/environment: $ENVIRONMENT"
-fi
-echo "namespace=$ns" >> "$GITHUB_OUTPUT"
+# invariant: only the verified chart provides the naming rules and the deploy context.
+# shellcheck source=SCRIPTDIR/chart.sh
+source "$here/chart.sh"
 stage="$RUNNER_TEMP/studio-stage"
 DIGEST=$(cat "$stage/digest")
-chart=$(ls "$stage"/manifest-*.tgz)
+chart="$stage/manifest-$CHART_VERSION.tgz"
+unpacked=$(mktemp -d)
+trap 'rm -rf "$unpacked"' EXIT
+chart_unpack "$chart" "$unpacked"
+chart_pinned "$unpacked/manifest" "$chart"
+pattern=$(yq -er '.application.namespace' "$unpacked/manifest/files/names.yaml")
+# shellcheck disable=SC2059
+ns=$(printf "$pattern" "$IMAGE" "$ENVIRONMENT")
+echo "namespace=$ns" >> "$GITHUB_OUTPUT"
 report="$RUNNER_TEMP/studio-report/deploy-$ENVIRONMENT.json"
 mkdir -p "$RUNNER_TEMP/studio-report"
 jq -n --arg env "$ENVIRONMENT" --arg ns "$ns" --arg tag "$TAG" --arg digest "$DIGEST" \
@@ -41,7 +42,7 @@ jq -n --arg env "$ENVIRONMENT" --arg ns "$ns" --arg tag "$TAG" --arg digest "$DI
 # the one place the cluster records which repository rebuilds a workload, read by
 # studio-infrastructure's `make redeploy-apps`.
 context="$RUNNER_TEMP/studio-context-$ENVIRONMENT.json"
-"$here/context.sh" "$MANIFEST" "$ENVIRONMENT" "$REGISTRY/$IMAGE@$DIGEST" "$GITHUB_REPOSITORY" > "$context"
+bash "$unpacked/manifest/deployer/context.sh" "$MANIFEST" "$ENVIRONMENT" "$REGISTRY/$IMAGE@$DIGEST" "$GITHUB_REPOSITORY" > "$context"
 
 echo "image: $REGISTRY/$IMAGE@$DIGEST"
 # hazard: the namespace and its RoleBinding come BEFORE helm, and helm gets no
@@ -58,7 +59,7 @@ metadata:
     # invariant: application, the tree's word (was app); every selector admits it from manifest 2.4.0.
     studio.jterrazz.com/tier: application
     studio.jterrazz.com/app: $IMAGE
-    $scope_label
+    studio.jterrazz.com/environment: $ENVIRONMENT
     studio.jterrazz.com/repository: $repo_name
 ---
 apiVersion: rbac.authorization.k8s.io/v1

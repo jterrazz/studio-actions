@@ -4,8 +4,7 @@
 // (a push, a dispatch, a schedule); `deploy: release` environments take a `v*` tag. Any other ref
 // deploys nothing: the cluster admits CI only from the default branch and `v*` tags. The weekly schedule
 // does both: main's HEAD for the `push` environments, and the newest `v*` tag rebuilt on the
-// patched base for the `release` ones. A shared app (`scope: shared`) carries one root `deploy`
-// and deploys as the one environment `shared` (studio-infrastructure ADR-029).
+// patched base for the `release` ones.
 //
 // Every build is pushed as `sha-<7>`, the commit it was built from; the alias (`latest`, or the
 // `v*` tag) is moved onto that digest only once the environment it serves is verified.
@@ -17,9 +16,6 @@ const DEPLOY_VALUES = ['push', 'release'];
 
 /** The environments a manifest declares, as [name, deploy value] pairs, in manifest order. */
 export function environmentsOf(manifest) {
-    if (manifest?.scope === 'shared') {
-        return [['shared', manifest.deploy]];
-    }
     return Object.entries(manifest?.environments ?? {}).map(([name, env]) => [name, env?.deploy]);
 }
 
