@@ -8,6 +8,7 @@ accepts it; the calling job only grants
 | Service       | What the token is exchanged for                                          | Where                                                  |
 | ------------- | ------------------------------------------------------------------------- | ------------------------------------------------------ |
 | Infisical     | The registry account, `REGISTRY_PUSH_USERNAME` and `REGISTRY_PUSH_PASSWORD`, read from project `studio-ci`, environment `prod`, path `/` | `connect-infra`, machine identity with OIDC auth       |
+| Infisical     | The Slack webhook, `ALERTS_WARNING_WEBHOOK_URL`, from the same project, environment and path | `notify-failure`, same OIDC identity |
 | Tailscale     | A node key tagged `tag:ci`, through a trust credential                   | `connect-infra`                                        |
 | The cluster   | The user `github:jterrazz/<repo>`, audience `studio-infrastructure`      | `connect-cluster`, an exec plugin minting fresh tokens |
 
@@ -72,9 +73,20 @@ authenticates with.
 
 ## Warning notifications
 
-Install a dedicated Slack incoming webhook in `#alerts-warning` and set
-`ALERTS_WARNING_WEBHOOK_URL` in the calling repository. Call the pinned
-`actions/notify-failure` with that secret as `webhook` in a read-only
-`workflow_run` job on completed Check, Deploy and Watch workflows. Never
-check out a triggering revision. The action accepts only failed runs on
-the same repository's main branch. Slack receives a link to the run.
+On 16 December 2026 the studio chose direct delivery so a cluster outage
+cannot silence CI. Rotate the incoming webhook for `#alerts-warning` once
+in Infisical at `studio-ci`, environment `prod`, path `/`. No repository
+needs a GitHub secret for it. The identity can read the entire project.
+Each action requests its own keys by name to keep the webhook out of
+registry jobs and both registry accounts out of the warning job.
+
+Follow [Warn](../../.github/workflows/warn.yaml) for each caller. Listen for
+completed runs of its own workflows on `main`. Grant only `id-token: write`
+and call the pinned `notify-failure` action without checking out the failed
+revision. Slack receives a link to the failed run. A cancellation or a run
+that never started sends nothing.
+
+To test delivery, dispatch Warn on `main` in studio-actions with the test
+box checked. One step fails on purpose. The next sends a message marked
+TEST and confirms Slack returned HTTP 200 and `ok`. Start a new dispatch
+for another test. A rerun cannot repeat the test.

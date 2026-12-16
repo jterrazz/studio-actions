@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { notify } from '../scripts/notify-failure.mjs';
+
+const env = {
+    GITHUB_EVENT_NAME: 'workflow_run', GITHUB_REF: 'refs/heads/main',
+    GITHUB_REPOSITORY: 'a/b', ALERTS_WARNING_WEBHOOK_URL: 'https://hooks.slack.com/services/fixture',
+};
+const run = { event: 'push', head_branch: 'main', conclusion: 'failure', id: 42, head_repository: { full_name: 'a/b' } };
+
+test('only failed main runs on the same repository reach Slack', async () => {
+    const messages = [];
+    const send = async (url, options) => {
+        assert.equal(url, env.ALERTS_WARNING_WEBHOOK_URL);
+        assert.equal(options.method, 'POST');
+        assert.equal(options.redirect, 'error');
+        messages.push(JSON.parse(options.body));
+        return new Response('ok');
+    };
+    for (const other of [{ event: 'pull_request' }, { event: 'pull_request_target' }, { conclusion: 'success' },
+        { conclusion: 'cancelled' }, { head_branch: 'test' }, { head_repository: { full_name: 'fork/b' } }]) {
+        assert.equal(await notify({ workflow_run: { ...run, ...other } }, env, send), false);
+    }
+    assert.equal(await notify({ workflow_run: run }, env, send), true);
+    assert.deepEqual(messages, [{ text: 'CI failed on a/b main. <https://github.com/a/b/actions/runs/42|Open the failed run> and inspect the first failing step.' }]);
+});
+
+test('accept only the expected Slack origin and HTTP 200 with ok', async () => {
+    const event = { workflow_run: run };
+    for (const url of ['', 'https://hooks.slack.com.example/services/test']) {
+        await assert.rejects(notify(event, { ...env, ALERTS_WARNING_WEBHOOK_URL: url }, assert.fail), /Missing/);
+    }
+    for (const [status, body] of [[503, 'ok'], [201, 'ok'], [200, 'no']]) {
+        await assert.rejects(notify(event, env, async () => new Response(body, { status })), /delivery failed/);
+    }
+});
+
+test('only the first explicit dispatch from studio-actions main can send a marked test', async () => {
+    const dispatch = {
+        ...env, GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_RUN_ATTEMPT: '1',
+        GITHUB_REPOSITORY: 'jterrazz/studio-actions', GITHUB_RUN_ID: '17',
+    };
+    const event = { inputs: { test: 'true' } };
+    assert.equal(await notify({}, dispatch, assert.fail), false);
+    for (const change of [{ GITHUB_RUN_ATTEMPT: '2' }, { GITHUB_REF: 'refs/heads/test' }, { GITHUB_REPOSITORY: 'a/b' }]) {
+        assert.equal(await notify(event, { ...dispatch, ...change }, assert.fail), false);
+    }
+    const messages = [];
+    await notify(event, dispatch, async (_, options) => {
+        messages.push(JSON.parse(options.body).text);
+        return new Response('ok');
+    });
+    assert.deepEqual(messages, ['[TEST] Controlled CI failure on jterrazz/studio-actions main. No action needed. <https://github.com/jterrazz/studio-actions/actions/runs/17|Open the test run>']);
+});
+
+test('each OIDC step exports only the key its job consumes', () => {
+    for (const [action, keys] of [
+        ['notify-failure', ['ALERTS_WARNING_WEBHOOK_URL']],
+        ['connect-infra', ['REGISTRY_PUSH_USERNAME', 'REGISTRY_PUSH_PASSWORD']],
+    ]) {
+        const source = readFileSync(`actions/${action}/action.yaml`, 'utf8');
+        const steps = source.split('uses: Infisical/secrets-action@').slice(1);
+        assert.deepEqual(steps.map(step => step.match(/secret-name: (\w+)/)?.[1]), keys);
+        for (const step of steps) assert.match(step, /method: oidc/);
+    }
+});

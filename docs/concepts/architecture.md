@@ -234,6 +234,7 @@ the binaries, and uploads them all to a GitHub Release. `go-version-file`
 | [`check`](../../actions/check)                                   | The whole check, recorded as a checks table                                         |
 | [`render-manifest`](../../actions/render-manifest)               | Renders an app's manifest with the pinned chart, for a repository whose check is its own |
 | [`plan-deploy`](../../actions/plan-deploy)                       | Resolves the builds and deployments of a Deploy run                                 |
+| [`notify-failure`](../../actions/notify-failure) | Reads the warning webhook over OIDC and links a failed main run directly in Slack |
 | [`connect-infra`](../../actions/connect-infra)                   | Reads the registry account from Infisical, joins Tailscale, logs in to the registry |
 | [`connect-cluster`](../../actions/connect-cluster)               | Points kubectl and helm at the cluster as the job's GitHub OIDC identity            |
 | [`build-image`](../../actions/build-image)                       | Builds and pushes `sha-<7>` with Buildx on the runner's tailnet                     |

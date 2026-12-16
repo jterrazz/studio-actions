@@ -2,9 +2,9 @@ name: Connect to infrastructure
 description: With the job's GitHub OIDC token alone, read the registry account from Infisical, join the tailnet and log in to the registry; a job in a GitHub environment only joins the tailnet
 
 inputs:
-  # invariant: the only secrets CI reads from Infisical are the registry account's,
-  # held alone in the `studio-ci` project, which this OIDC identity can view
-  # and nothing else (custom path-scoped roles are a paid Infisical feature).
+  # invariant: studio-ci holds the registry accounts and the Slack warning webhook.
+  # The CI identity can view this project alone. Fetch each push key by name so
+  # registry jobs never export the webhook or the pull account.
   # Identifiers, not secrets: the identity trusts the subject
   # repo:jterrazz@18480834/*:ref:refs/{heads/main,tags/v*} (main, and the v* tag a
   # `deploy: release` environment ships from) with audience https://github.com/jterrazz.
@@ -60,7 +60,7 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Fetch secrets (GitHub OIDC)
+    - name: Fetch registry username
       if: inputs.in-environment != 'true'
       uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
       with:
@@ -71,6 +71,22 @@ runs:
         project-slug: ${{ inputs.infisical-project-slug }}
         env-slug: prod
         secret-path: /
+        include-imports: "false"
+        secret-name: REGISTRY_PUSH_USERNAME
+
+    - name: Fetch registry password
+      if: inputs.in-environment != 'true'
+      uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
+      with:
+        method: oidc
+        identity-id: ${{ inputs.infisical-identity-id }}
+        oidc-audience: https://github.com/jterrazz
+        domain: https://eu.infisical.com
+        project-slug: ${{ inputs.infisical-project-slug }}
+        env-slug: prod
+        secret-path: /
+        include-imports: "false"
+        secret-name: REGISTRY_PUSH_PASSWORD
 
     # invariant: no Tailscale secret. The job's GitHub OIDC token is exchanged for a node
     # key through a Tailscale trust credential (workload identity federation)

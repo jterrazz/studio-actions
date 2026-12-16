@@ -1,14 +1,23 @@
 name: Notify failure
-description: Report a failed main workflow to the dedicated warning webhook
-inputs:
-  webhook:
-    description: Incoming webhook installed in the warning channel
-    required: true
+description: Send a failed main run directly to Slack using the CI identity
+
 runs:
   using: composite
   steps:
+    # invariant: the same identity as connect-infra, with only the webhook exported to this job.
+    - name: Fetch warning webhook
+      uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
+      with:
+        method: oidc
+        identity-id: d3585cc2-272d-4b00-8d07-34419166a2ff
+        oidc-audience: https://github.com/jterrazz
+        domain: https://eu.infisical.com
+        project-slug: studio-ci
+        env-slug: prod
+        secret-path: /
+        include-imports: "false"
+        secret-name: ALERTS_WARNING_WEBHOOK_URL
+
     - name: Report the failed run
       shell: bash
-      env:
-        ALERTS_WARNING_WEBHOOK_URL: ${{ inputs.webhook }}
       run: node "$GITHUB_ACTION_PATH/../../scripts/notify-failure.mjs"

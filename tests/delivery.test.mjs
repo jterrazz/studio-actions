@@ -1,22 +1,8 @@
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {test} from 'node:test';
-import {notify} from '../scripts/notify-failure.mjs';
 import {assertDelivered} from '../scripts/summary.mjs';
 
-test('only failed main runs on the same repository reach Slack',async()=>{
-    const run={event:'push',head_branch:'main',conclusion:'failure',id:42,head_repository:{full_name:'a/b'}};
-    const messages=[];
-    const send=async(_,options)=>{messages.push(JSON.parse(options.body));return new Response('ok');};
-    const url='https://hooks.slack.com/services/fixture';
-    for (const other of [{event:'pull_request'},{conclusion:'success'},{conclusion:'cancelled'},{head_branch:'test'},{head_repository:{full_name:'fork/b'}}]) {
-        assert.equal(await notify({...run,...other},'a/b',url,send),false);
-    }
-    assert.equal(await notify(run,'a/b',url,send),true);
-    assert.deepEqual(messages,[{text:'CI failed on a/b main. <https://github.com/a/b/actions/runs/42|Open the failed run> and inspect the first failing step.'}]);
-    await assert.rejects(notify(run,'a/b',url,async()=>new Response('no',{status:503})),/delivery failed/);
-    await assert.rejects(notify(run,'a/b','',send),/Missing/);
-});
 
 test('only a complete ready deployment can promote its image',()=>{
     const deployment={metadata:{generation:2},spec:{replicas:1,template:{spec:{containers:[{image:'wanted'}]}}},status:{observedGeneration:2,updatedReplicas:1,readyReplicas:1,availableReplicas:1,replicas:1}};
