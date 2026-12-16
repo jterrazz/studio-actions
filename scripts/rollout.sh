@@ -55,7 +55,8 @@ kind: Namespace
 metadata:
   name: $ns
   labels:
-    studio.jterrazz.com/tier: app
+    # invariant: application, the tree's word (was app); every selector admits it from manifest 2.4.0.
+    studio.jterrazz.com/tier: application
     studio.jterrazz.com/app: $IMAGE
     $scope_label
     studio.jterrazz.com/repository: $repo_name
