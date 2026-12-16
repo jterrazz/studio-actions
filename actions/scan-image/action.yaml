@@ -78,8 +78,8 @@ runs:
         IGNORE_FILE: ${{ inputs.ignore-file }}
         ENFORCE: ${{ inputs.enforce }}
         SUMMARY: ${{ inputs.summary }}
-        TRIVY_USERNAME: ${{ env.REGISTRY_PUSH_USERNAME || env.DOCKER_REGISTRY_USERNAME }}
-        TRIVY_PASSWORD: ${{ env.REGISTRY_PUSH_PASSWORD || env.DOCKER_REGISTRY_PASSWORD }}
+        TRIVY_USERNAME: ${{ env.REGISTRY_PUSH_USERNAME }}
+        TRIVY_PASSWORD: ${{ env.REGISTRY_PUSH_PASSWORD }}
         TRIVY_NO_PROGRESS: "true"
         TRIVY_SCANNERS: vuln
         # outside: Trivy reads a remote index as linux/amd64 unless told; the images are arm64 alone.
