@@ -20,9 +20,14 @@ export async function notify(event, env, send = fetch) {
         throw new Error('Missing warning webhook or run ID');
     }
     const link = `https://github.com/${repository}/actions/runs/${id}`;
+    const workflow = test ? 'Warn' : run.name;
+    // hazard: only the link we build may introduce Slack markup or a mention.
+    const name = typeof workflow === 'string' && /^[\p{L}\p{N} ._()·/-]{1,100}$/u.test(workflow)
+        ? workflow.trim() : '';
+    const prefix = `CI · ${repository.split('/').at(-1)} · ${name || 'Workflow'}`;
     const text = test
-        ? `[TEST] Controlled CI failure on ${repository} main. No action needed. <${link}|Open the test run>`
-        : `CI failed on ${repository} main. <${link}|Open the failed run> and inspect the first failing step.`;
+        ? `${prefix} [TEST] Controlled failure. No action needed. <${link}|Open the test run>`
+        : `${prefix} failed on main. <${link}|Open the failed run>`;
     const response = await send(url, {
         method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10000),
         headers: { 'content-type': 'application/json' },

@@ -7,7 +7,7 @@ const env = {
     GITHUB_EVENT_NAME: 'workflow_run', GITHUB_REF: 'refs/heads/main',
     GITHUB_REPOSITORY: 'a/b', ALERTS_WARNING_WEBHOOK_URL: 'https://hooks.slack.com/services/fixture',
 };
-const run = { event: 'push', head_branch: 'main', conclusion: 'failure', id: 42, head_repository: { full_name: 'a/b' } };
+const run = { name: 'Deploy', event: 'push', head_branch: 'main', conclusion: 'failure', id: 42, head_repository: { full_name: 'a/b' } };
 
 test('only failed main runs on the same repository reach Slack', async () => {
     const messages = [];
@@ -23,7 +23,17 @@ test('only failed main runs on the same repository reach Slack', async () => {
         assert.equal(await notify({ workflow_run: { ...run, ...other } }, env, send), false);
     }
     assert.equal(await notify({ workflow_run: run }, env, send), true);
-    assert.deepEqual(messages, [{ text: 'CI failed on a/b main. <https://github.com/a/b/actions/runs/42|Open the failed run> and inspect the first failing step.' }]);
+    assert.deepEqual(messages, [{ text: 'CI · b · Deploy failed on main. <https://github.com/a/b/actions/runs/42|Open the failed run>' }]);
+});
+
+test('a workflow name cannot mention the channel or replace the run link', async () => {
+    for (const name of [undefined, '', '<!channel>', 'Test\n<https://example.org|run>']) {
+        await notify({ workflow_run: { ...run, name } }, env, async (_, options) => {
+            assert.equal(JSON.parse(options.body).text,
+                'CI · b · Workflow failed on main. <https://github.com/a/b/actions/runs/42|Open the failed run>');
+            return new Response('ok');
+        });
+    }
 });
 
 test('accept only the expected Slack origin and HTTP 200 with ok', async () => {
@@ -51,7 +61,7 @@ test('only the first explicit dispatch from studio-actions main can send a marke
         messages.push(JSON.parse(options.body).text);
         return new Response('ok');
     });
-    assert.deepEqual(messages, ['[TEST] Controlled CI failure on jterrazz/studio-actions main. No action needed. <https://github.com/jterrazz/studio-actions/actions/runs/17|Open the test run>']);
+    assert.deepEqual(messages, ['CI · studio-actions · Warn [TEST] Controlled failure. No action needed. <https://github.com/jterrazz/studio-actions/actions/runs/17|Open the test run>']);
 });
 
 test('each OIDC step exports only the key its job consumes', () => {

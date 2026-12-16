@@ -74,7 +74,7 @@ authenticates with.
 ## Warning notifications
 
 On 16 December 2026 the studio chose direct delivery so a cluster outage
-cannot silence CI. Rotate the incoming webhook for `#alerts-warning` once
+cannot silence CI. Rotate the **Studio** Slack app’s incoming webhook for `#alerts-warning` once
 in Infisical at `studio-ci`, environment `prod`, path `/`. No repository
 needs a GitHub secret for it. The identity can read the entire project.
 Each action requests its own keys by name to keep the webhook out of
@@ -83,7 +83,7 @@ registry jobs and both registry accounts out of the warning job.
 Follow [Warn](../../.github/workflows/warn.yaml) for each caller. Listen for
 completed runs of its own workflows on `main`. Grant only `id-token: write`
 and call the pinned `notify-failure` action without checking out the failed
-revision. Slack receives a link to the failed run. A cancellation or a run
+revision. Slack receives `CI · <repo> · <workflow>` and a link to the failed run. A cancellation or a run
 that never started sends nothing.
 
 To test delivery, dispatch Warn on `main` in studio-actions with the test
