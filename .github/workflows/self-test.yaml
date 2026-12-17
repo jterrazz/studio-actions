@@ -204,7 +204,14 @@ jobs:
           report="$RUNNER_TEMP/studio-check/check.json"
           jq . "$report"
           jq -e '[.gates[] | [.name, .outcome]] == [["Install","off"],["Build","success"],["Lint","success"],["Dockerfile","success"],["Manifest","success"],["Test","success"],["Mutation","success"]]' "$report"
-          jq -e '.gates[] | select(.name == "Dockerfile") | .note | test("warning")' "$report"
+
+      - name: Require an unpinned package to fail the Dockerfile gate
+        run: |
+          set -euo pipefail
+          file="$RUNNER_TEMP/Dockerfile"
+          printf '%s\n' 'FROM alpine:3.22' 'RUN apk add --no-cache curl' > "$file"
+          if GATE_NOTE_FILE="$RUNNER_TEMP/note" bash scripts/hadolint.sh "$file" > "$RUNNER_TEMP/lint"; then exit 1; fi
+          grep -q DL3018 "$RUNNER_TEMP/lint"
 
   check-failing:
     name: Check · failing fixture

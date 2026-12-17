@@ -16,7 +16,7 @@ copy.
 | Deploy · dry run                 | `deploy.yaml` itself, loaded whole at this commit, on a fixture whose one environment deploys on a tag: Plan renders and plans nothing, Check runs this repository's `make build`, `lint` and `test` |
 | Expect the dry Deploy to deploy nothing | read from the run's jobs: Plan and Check passed, and no Build, Scan, Deploy or Verify ran |
 | Workflow / Check                 | the shared `check.yaml` itself, called at this commit: it fetches its own pipeline beside the workspace and runs the check, Manifest pass included, as it does in a caller |
-| Check · passing fixture          | `actions/check` on `tests/fixtures/projects/passing`: every pass recorded green, hadolint's warning as a note, the manifest rendered, mutation run |
+| Check · passing fixture          | `actions/check` on `tests/fixtures/projects/passing`: every pass recorded green, an unpinned apk package separately refused by hadolint, the manifest rendered, mutation run |
 | Check · failing fixture          | the same action on a project whose lint fails: the report names Lint failed, with the passes the toolchain's verdict line lists, and the passes after it not run |
 | Expect the failing fixture to fail | the failing fixture's Check step really failed, read from its outcome, while its job stays green            |
 | Scan · known-vulnerable image    | `scan-image` on an image holding lodash 4.17.11 (a critical with a fix): reporting warns and passes, enforcing fails, a `.trivyignore.yaml` exception lets it through |
