@@ -20,9 +20,6 @@ inputs:
   dockerfile:
     description: Path to Dockerfile
     default: "Dockerfile"
-  build-args:
-    description: Docker build arguments
-    default: ""
   report:
     description: Name of the artifact the build report is uploaded as (empty uploads none)
     default: ""
@@ -76,11 +73,11 @@ runs:
         context: ${{ inputs.context }}
         file: ${{ inputs.dockerfile }}
         push: true
+        provenance: mode=min
         platforms: linux/arm64
         cache-from: type=gha,scope=${{ inputs.image-name }}
         cache-to: type=gha,scope=${{ inputs.image-name }},mode=max,ignore-error=true
         tags: ${{ inputs.registry }}/${{ inputs.image-name }}:${{ steps.tag.outputs.tag }}
-        build-args: ${{ inputs.build-args }}
         labels: |
           org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           org.opencontainers.image.revision=${{ inputs.sha }}

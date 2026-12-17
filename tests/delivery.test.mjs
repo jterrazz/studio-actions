@@ -66,3 +66,30 @@ test('staging refuses another checkout and malformed or injected digests', async
         assert.notEqual(read(sha,digest).status,0);
     }
 });
+
+test('deployment stops before downloading tools if a signature is absent or evidence was altered', async t => {
+    const { mkdtempSync, writeFileSync, mkdirSync, rmSync, copyFileSync, existsSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const dir = mkdtempSync(tmpdir() + '/proof-');
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const stage = dir + '/studio-stage';
+    mkdirSync(stage);
+    const digest = 'sha256:' + 'b'.repeat(64);
+    writeFileSync(stage + '/commit', spawnSync('git', ['rev-parse', 'HEAD']).stdout);
+    writeFileSync(stage + '/digest', digest + '\n');
+    writeFileSync(dir + '/sbom.cdx.json', '{"bomFormat":"CycloneDX","components":[{}]}');
+    writeFileSync(dir + '/provenance.json', '{"buildType":"https://mobyproject.org/buildkit@v1"}');
+    writeFileSync(dir + '/curl', '#!/bin/sh\ntouch "$RUNNER_TEMP/download"\nexit 1\n', { mode: 0o755 });
+    const check = run => spawnSync('bash', ['scripts/evidence.sh', 'verify', 'registry.internal.jterrazz.com/demo@' + digest, dir], {
+        env: { ...process.env, RUNNER_TEMP: dir, GITHUB_REPOSITORY: 'owner/demo', GITHUB_RUN_ID: run, PATH: dir + ':' + process.env.PATH },
+    }).status;
+
+    assert.notEqual(check('1'), 0);
+    copyFileSync(dir + '/studio-release.json', dir + '/release.json');
+    assert.notEqual(check('1'), 0);
+    writeFileSync(dir + '/signature.sigstore.json', '{}');
+    assert.notEqual(check('2'), 0);
+    writeFileSync(dir + '/sbom.cdx.json', '{"bomFormat":"CycloneDX","components":[{},{}]}');
+    assert.notEqual(check('1'), 0);
+    assert.equal(existsSync(dir + '/download'), false);
+});

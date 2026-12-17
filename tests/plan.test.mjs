@@ -107,3 +107,19 @@ test('a dispatch on the default branch deploys the push environments, whatever t
 
     assert.deepEqual(result.deployments.map((d) => [d.env, d.tag, d.alias]), [['staging', 'sha-a0636b8', 'latest']]);
 });
+
+test('recovery uses the current release through the pinned main workflow and leaves staging alone', () => {
+    const input = {
+        event: 'workflow_dispatch',
+        manifest: manifest('staging-and-prod'),
+        newestTag: { name: 'v1.7.3', sha: TAG_SHA },
+        ref: 'refs/heads/main',
+        restoreRelease: `v1.7.3@${TAG_SHA}`,
+        sha: SHA,
+    };
+
+    assert.deepEqual(plan(input).deployments.map(({ env, sha }) => [env, sha]), [['prod', TAG_SHA]]);
+    assert.throws(() => plan({ ...input, event: 'push' }), /restore-release/);
+    assert.throws(() => plan({ ...input, ref: 'refs/heads/topic' }), /restore-release/);
+    assert.throws(() => plan({ ...input, restoreRelease: `v1.7.3@${SHA}` }), /restore-release/);
+});

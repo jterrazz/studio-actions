@@ -30,11 +30,6 @@ inputs:
     description: Name of the artifact the deploy report is uploaded as (empty uploads none)
     default: ""
 
-outputs:
-  namespace:
-    description: The namespace (and release) deployed
-    value: ${{ steps.deploy.outputs.namespace }}
-
 runs:
   using: composite
   steps:
@@ -44,8 +39,13 @@ runs:
         name: ${{ inputs.stage }}
         path: ${{ runner.temp }}/studio-stage
 
+    - name: Download the signed evidence
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: proof-${{ inputs.tag }}
+        path: ${{ runner.temp }}/studio-proof
+
     - name: Roll out
-      id: deploy
       shell: bash
       env:
         REGISTRY: ${{ inputs.registry }}

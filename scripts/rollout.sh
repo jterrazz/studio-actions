@@ -28,10 +28,13 @@ unpacked=$(mktemp -d)
 trap 'rm -rf "$unpacked"' EXIT
 chart_unpack "$chart" "$unpacked"
 chart_pinned "$unpacked/manifest" "$chart"
-pattern=$(yq -er '.application.namespace' "$unpacked/manifest/files/names.yaml")
+names="$unpacked/manifest/files/names.yaml"
+pattern=$(yq -er '.application.namespace' "$names")
+labels=$(yq -er '.labels' "$names")
+REGISTRY=$(yq -er '.registry.host' "$names")
+bash "$here/evidence.sh" verify "$REGISTRY/$IMAGE@$DIGEST" "$RUNNER_TEMP/studio-proof"
 # shellcheck disable=SC2059
 ns=$(printf "$pattern" "$IMAGE" "$ENVIRONMENT")
-echo "namespace=$ns" >> "$GITHUB_OUTPUT"
 report="$RUNNER_TEMP/studio-report/deploy-$ENVIRONMENT.json"
 mkdir -p "$RUNNER_TEMP/studio-report"
 jq -n --arg env "$ENVIRONMENT" --arg ns "$ns" --arg tag "$TAG" --arg digest "$DIGEST" \
@@ -45,37 +48,14 @@ context="$RUNNER_TEMP/studio-context-$ENVIRONMENT.json"
 bash "$unpacked/manifest/deployer/context.sh" "$MANIFEST" "$ENVIRONMENT" "$REGISTRY/$IMAGE@$DIGEST" "$GITHUB_REPOSITORY" > "$context"
 
 echo "image: $REGISTRY/$IMAGE@$DIGEST"
-# hazard: the namespace and its RoleBinding come BEFORE helm, and helm gets no
-# `--create-namespace`. The repository owns a namespace only through the
-# `studio.jterrazz.com/repository` label it sets when creating it, and works inside it only
-# through the RoleBinding it grants itself there; studio-infrastructure's app-deployer-ownership
-# policy enforces both.
-kubectl apply -f - <<NAMESPACE
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: $ns
-  labels:
-    # invariant: application, the tree's word (was app); every selector admits it from manifest 2.4.0.
-    studio.jterrazz.com/tier: application
-    studio.jterrazz.com/app: $IMAGE
-    studio.jterrazz.com/environment: $ENVIRONMENT
-    studio.jterrazz.com/repository: $repo_name
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  name: app-namespace-admin
-  namespace: $ns
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: ClusterRole
-  name: app-namespace-admin
-subjects:
-  - apiGroup: rbac.authorization.k8s.io
-    kind: User
-    name: github:$GITHUB_REPOSITORY
-NAMESPACE
+# invariant: the platform grants the namespace and RoleBinding before an app deploys.
+kubectl get namespace "$ns" -o json | jq -e --arg key "$labels" --arg repo "$repo_name" \
+  --arg app "$IMAGE" --arg env "$ENVIRONMENT" '
+  .metadata.labels | .[$key+"/repository"] == $repo and .[$key+"/app"] == $app and
+  .[$key+"/environment"] == $env and .["pod-security.kubernetes.io/enforce"] == "restricted"' >/dev/null
+kubectl -n "$ns" get rolebinding app-namespace-admin -o json | jq -e --arg user "github:$GITHUB_REPOSITORY" '
+  .roleRef.name == "app-namespace-admin" and .roleRef.kind == "ClusterRole" and
+  (.subjects | length == 1) and .subjects[0].kind == "User" and .subjects[0].name == $user' >/dev/null
 # invariant: the image is deployed BY DIGEST, so two environments each run what they were
 # deployed with, and a later push to any tag changes nothing until the next deploy.
 # value: 10 revisions, so three failed attempts in a row never evict the last good one a

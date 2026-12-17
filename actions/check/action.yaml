@@ -27,10 +27,7 @@ inputs:
     description: The app's manifest, relative to the working directory, rendered with the pinned chart when it exists (empty skips it)
     default: ".infrastructure/manifest.yaml"
   grants:
-    description: A stand-in for studio-infrastructure's charts/cluster/values.yaml, whose applicationHosts each routed host is checked against, relative to the workspace (the self-test's fixtures alone; empty reads its main)
-    default: ""
-  cache-paths:
-    description: The paths the `.artifacts` cache keeps, one per line (empty is the working directory's `.artifacts`)
+    description: A stand-in for studio-infrastructure's policy/applications.yaml, whose routes each routed host is checked against, relative to the workspace (the self-test's fixtures alone; empty reads its main)
     default: ""
   summary:
     description: Write the checks table to the job's summary ("false" when a Summary job renders it)
@@ -50,7 +47,6 @@ runs:
       working-directory: ${{ inputs.working-directory }}
       env:
         WORKING_DIRECTORY: ${{ inputs.working-directory }}
-        CACHE_PATHS: ${{ inputs.cache-paths }}
         DOCKERFILE: ${{ inputs.dockerfile }}
         MANIFEST: ${{ inputs.manifest }}
         BROWSERS: ${{ inputs.browsers }}
@@ -74,7 +70,6 @@ runs:
         if [ -f bun.lock ] && jq -e '(.packageManager // "") | startswith("bun@")' package.json >/dev/null 2>&1; then
           bun_version_file="$WORKING_DIRECTORY/package.json"
         fi
-        if [ -z "$CACHE_PATHS" ]; then CACHE_PATHS="$WORKING_DIRECTORY/.artifacts"; fi
         lock_hash=$(find . -path ./node_modules -prune -o \( -name package-lock.json -o -name bun.lock -o -name pnpm-lock.yaml -o -name go.sum -o -name Cargo.lock \) -print \
           | { grep -v /node_modules/ || true; } | sort | xargs cat 2>/dev/null | sha256sum | cut -c1-16)
         expected="Install,Build,Lint"
@@ -107,9 +102,7 @@ runs:
           echo "manifest=$MANIFEST"
           echo "expected=$expected"
           echo "playwright=$playwright"
-          echo "cache-paths<<PATHS"
-          echo "$CACHE_PATHS"
-          echo "PATHS"
+          echo "cache-paths=$WORKING_DIRECTORY/.artifacts"
         } >> "$GITHUB_OUTPUT"
 
     - name: Set up Node.js

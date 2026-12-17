@@ -2,6 +2,9 @@
 # part scripts/manifest.sh reads (STUDIO_GRANTS): the hosts each fixture app is granted.
 applications:
   fixture-app:
-    hosts: [fixture.staging.jterrazz.com, fixture.jterrazz.com]
+    routes:
+      prod: {tunnel: [fixture.jterrazz.com]}
+      staging: {websecure: [fixture.staging.jterrazz.com]}
   fixture-shared:
-    hosts: [fixture-shared.internal.jterrazz.com]
+    routes:
+      prod: {websecure: [fixture-shared.internal.jterrazz.com]}
