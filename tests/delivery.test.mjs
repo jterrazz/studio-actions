@@ -93,3 +93,17 @@ test('deployment stops before downloading tools if a signature is absent or evid
     assert.notEqual(check('1'), 0);
     assert.equal(existsSync(dir + '/download'), false);
 });
+
+test('the BuildKit predicate must come from the digest returned by Buildx', async () => {
+    const { readFileSync } = await import('node:fs');
+    const script = readFileSync('actions/build-image/action.yaml', 'utf8');
+    const filter = script.split('jq -ce --arg digest "$DIGEST" \'')[1].split("' <<<")[0];
+    const predicate = { buildType: 'https://mobyproject.org/buildkit@v1' };
+    const extract = (digest, provenance) => spawnSync('jq', ['-ce', '--arg', 'digest', 'expected', filter], {
+        input: JSON.stringify({ 'containerimage.digest': digest, 'buildx.build.provenance': provenance }),
+    });
+
+    assert.deepEqual(JSON.parse(extract('expected', predicate).stdout), predicate);
+    assert.notEqual(extract('other', predicate).status, 0);
+    assert.notEqual(extract('expected', {}).status, 0);
+});
