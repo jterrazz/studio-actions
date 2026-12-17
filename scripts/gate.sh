@@ -4,6 +4,8 @@
 # record is one JSON line in $STUDIO_CHECK_DIR/gates.jsonl, which the report step turns into the
 # checks table. `gate.sh --off <name> <why>` records a gate this run does not run.
 set -uo pipefail
+# shellcheck source=report-gate.sh
+source "$(dirname "${BASH_SOURCE[0]}")/report-gate.sh"
 
 record() {
   jq -nc --arg name "$1" --arg outcome "$2" --argjson seconds "$3" --argjson cached "$4" --arg note "$5" \
@@ -23,9 +25,13 @@ log="$STUDIO_CHECK_DIR/$name.log"
 GATE_NOTE_FILE="$STUDIO_CHECK_DIR/$name.note"
 export GATE_NOTE_FILE
 : > "$GATE_NOTE_FILE"
+gate_start "$name"
 start=$(date +%s)
 "$@" 2>&1 | tee "$log"
-status=${PIPESTATUS[0]}
+results=("${PIPESTATUS[@]}")
+status=${results[0]}
+if ((results[1] != 0)); then status=1; fi
+gate_finish "$status" "$log"
 seconds=$(( $(date +%s) - start ))
 cached=false
 # outside: @jterrazz/typescript says "nothing ran" when it proves a gate from the tree's cached verdict.

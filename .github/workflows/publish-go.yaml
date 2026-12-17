@@ -33,12 +33,9 @@ on:
         type: string
 
 permissions:
-  contents: write
+  contents: read
 
-# invariant: every job fetches this workflow's own commit of studio-actions beside the workspace
-# ("Fetch the pipeline") and calls its actions from there, so the ref a caller writes after `@`
-# is the whole pipeline it runs: a branch runs the branch's actions, a commit pins them all.
-# Beside the workspace, never inside it: a caller's lint, tests and image build read their tree.
+# invariant: $/ resolves each action at the reusable workflow commit.
 jobs:
   check:
     name: Check
@@ -46,32 +43,34 @@ jobs:
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Fetch the pipeline
-        env:
-          REPOSITORY: ${{ job.workflow_repository }}
-          COMMIT: ${{ job.workflow_sha }}
-        run: git clone --quiet --depth 1 --revision "$COMMIT" "https://github.com/$REPOSITORY" "$GITHUB_WORKSPACE/../.studio-actions"
+        with:
+          persist-credentials: false
 
       - name: Check
-        uses: ./../.studio-actions/actions/check
+        uses: $/actions/check
         with:
           node-version: ${{ inputs.node-version }}
+          cache: false
           go-version: ${{ inputs.go-version-file == '' && inputs.go-version || '' }}
           go-version-file: ${{ inputs.go-version-file }}
           mutation: false
 
   publish:
+    permissions:
+      contents: write # Attach build outputs to the release.
     name: Publish
     needs: check
     runs-on: ubuntu-26.04-arm
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
+          cache: false
           go-version: ${{ inputs.go-version-file == '' && inputs.go-version || '' }}
           go-version-file: ${{ inputs.go-version-file }}
 
@@ -95,10 +94,9 @@ jobs:
             echo "Building ${output}"
             GOOS="${os}" GOARCH="${arch}" go build -ldflags "$flags" -o "${dist}/${output}" "$BUILD_PATH"
           done
-          (cd "$dist" && shasum -a 256 * > checksums.txt)
+          (cd "$dist" && shasum -a 256 -- * > checksums.txt)
 
       - name: Create release
-        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
-        with:
-          generate_release_notes: true
-          files: ${{ runner.temp }}/dist/*
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes "$RUNNER_TEMP"/dist/*

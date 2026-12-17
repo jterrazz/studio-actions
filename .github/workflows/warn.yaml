@@ -8,12 +8,17 @@ on:
                 type: boolean
                 required: true
                 default: false
-    workflow_run:
+    # hazard: failure metadata only. Never check out a triggering head or consume its artifacts.
+    workflow_run: # zizmor: ignore[dangerous-triggers]
         workflows: [Self-test]
         branches: [main]
         types: [completed]
 
 permissions: {}
+
+concurrency:
+    group: notify-${{ github.run_id }}
+    cancel-in-progress: false
 
 jobs:
     warn:
@@ -25,7 +30,7 @@ jobs:
              github.event.workflow_run.head_repository.full_name == github.repository &&
              contains(fromJSON('["push","schedule","workflow_dispatch","workflow_run"]'), github.event.workflow_run.event))
         permissions:
-            id-token: write
+            id-token: write # Federate this job without a long-lived credential.
         runs-on: ubuntu-26.04-arm
         steps:
             # invariant: a dispatch exercises the delivery path only after a real step failure.

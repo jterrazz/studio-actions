@@ -26,7 +26,8 @@ runs:
       env:
         API_SERVER: ${{ inputs.api-server }}
         AUDIENCE: ${{ inputs.audience }}
-      run: |
+      # invariant: GITHUB_ENV receives only the runner-owned kubeconfig path.
+      run: | # zizmor: ignore[github-env]
         set -euo pipefail
         if [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
           echo "::error::no OIDC token available: the calling job must grant 'permissions: id-token: write'"

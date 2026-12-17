@@ -1,0 +1,14 @@
+name: Check the staged digest
+description: Accept the image digest bound to this checkout
+outputs:
+  digest:
+    description: Verified build digest
+    value: ${{ steps.stage.outputs.digest }}
+runs:
+  using: composite
+  steps:
+    - id: stage
+      shell: bash
+      run: |
+        digest=$(bash "$GITHUB_ACTION_PATH/../../scripts/staged-digest.sh" "$RUNNER_TEMP/studio-stage")
+        echo "digest=$digest" >> "$GITHUB_OUTPUT"

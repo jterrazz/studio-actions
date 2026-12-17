@@ -21,13 +21,9 @@ rules the layout holds to, and what has to move in step.
 
 ## The rules the layout holds to
 
-- **A shared workflow calls its actions from its own commit.** Each job's
-  first step, "Fetch the pipeline", clones this repository at
-  `job.workflow_sha` beside the workspace, and every action is then
-  `./../.studio-actions/actions/…`. No `@main` is written inside this
-  repository: the ref a caller pins is the whole pipeline. The clone is
-  beside the workspace, never inside it, since a caller's lint, tests and
-  image build read their whole tree.
+- **A shared workflow calls its actions from its own commit.** GitHub resolves
+  `$/actions/…` from the repository and revision of the reusable workflow.
+  The caller pins that revision once. The caller's checkout stays separate.
 - **No reusable workflow calls another.** A nested call names its jobs by its
   call path ("deploy / Check / Check"). What every family shares is a
   composite action.

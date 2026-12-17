@@ -145,7 +145,7 @@ runs:
     - name: Install node-gyp
       if: steps.prepare.outputs.lock == 'bun.lock'
       shell: bash
-      run: npm install --global --silent node-gyp@13.1.0
+      run: npm install --global --silent node-gyp@13.1.0 # zizmor: ignore[adhoc-packages] -- pinned build dependency for Bun
 
     - name: Set up Go
       if: inputs.go-version != '' || inputs.go-version-file != ''

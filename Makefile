@@ -20,5 +20,6 @@ pin-chart: ## Pin the chart from its immutable source tag
 
 .PHONY: check
 check: lint test
-	actionlint -shellcheck= .github/workflows/*.yaml
+	zizmor --offline --pedantic --format github .github/workflows actions
+	actionlint .github/workflows/*.yaml
 	shellcheck -x -P SCRIPTDIR scripts/*.sh tests/*.sh
