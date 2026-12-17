@@ -83,6 +83,23 @@ runs:
           org.opencontainers.image.revision=${{ inputs.sha }}
           org.opencontainers.image.created=${{ steps.tag.outputs.created }}
 
+    - name: Bind BuildKit provenance to the pushed digest
+      shell: bash
+      env:
+        METADATA: ${{ steps.push.outputs.metadata }}
+        DIGEST: ${{ steps.push.outputs.digest }}
+      run: |
+        set -euo pipefail
+        mkdir -p "$RUNNER_TEMP/studio-stage"
+        jq -ce --arg digest "$DIGEST" '
+          select(."containerimage.digest" == $digest)
+          | ."buildx.build.provenance"
+          | select(any(.. | objects; .buildType? == "https://mobyproject.org/buildkit@v1"))
+        ' <<< "$METADATA" > "$RUNNER_TEMP/studio-stage/provenance.json" || {
+          echo "::error::Missing BuildKit provenance for the pushed digest"
+          exit 1
+        }
+
     - name: Describe the image
       shell: bash
       env:
