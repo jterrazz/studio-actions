@@ -7,7 +7,7 @@ inputs:
     default: "https://studio-infrastructure.tail77a797.ts.net:6443"
   audience:
     # invariant: hand-synced with `k3s_oidc_audience` in studio-infrastructure
-    # (src/ansible/inventories/group_vars/all/k3s.yml): the apiserver accepts no other.
+    # (src/ansible/roles/k3s/templates/authentication.yaml.j2): the apiserver accepts no other.
     description: Audience of the GitHub OIDC token presented to the API server
     default: "studio-infrastructure"
 
@@ -20,9 +20,7 @@ runs:
     # or helm needs one, so a long `--wait` never outlives its token. The
     # calling job must grant `id-token: write`.
     #
-    # The CA comes from k3s' unauthenticated /cacerts over the tailnet, which is
-    # already an authenticated network; that is what lets a repave regenerate
-    # the CA without any app repo, secret or input changing.
+    # invariant: trust the public server CA from the verified node console at this commit.
     - name: Write the OIDC kubeconfig
       shell: bash
       env:
@@ -50,7 +48,7 @@ runs:
           '{apiVersion: "client.authentication.k8s.io/v1", kind: "ExecCredential", status: {token: $t, expirationTimestamp: $e}}'
         PLUGIN
         chmod 700 "$plugin"
-        ca=$(curl -sSfk "$API_SERVER/cacerts" | base64 -w0)
+        ca=$(base64 -w0 < "$GITHUB_ACTION_PATH/server-ca.crt")
         cat > "$RUNNER_TEMP/kubeconfig" <<KUBECONFIG
         apiVersion: v1
         kind: Config

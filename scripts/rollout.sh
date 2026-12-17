@@ -22,7 +22,7 @@ fi
 # shellcheck source=SCRIPTDIR/chart.sh
 source "$here/chart.sh"
 stage="$RUNNER_TEMP/studio-stage"
-DIGEST=$(cat "$stage/digest")
+DIGEST=$(bash "$here/staged-digest.sh" "$stage")
 chart="$stage/manifest-$CHART_VERSION.tgz"
 unpacked=$(mktemp -d)
 trap 'rm -rf "$unpacked"' EXIT

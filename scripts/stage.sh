@@ -31,4 +31,5 @@ fi
 
 # value: no .json here: Summary gathers every artifact and reads its .json files as reports.
 printf '%s\n' "$digest" > "$stage/digest"
-ls "$stage"
+git rev-parse HEAD > "$stage/commit"
+bash "$here/staged-digest.sh" "$stage"

@@ -13,9 +13,7 @@ whole contract on the caller's side, whatever its toolchain.
 
 `self-test.yaml` is this repository's own workflow: it runs `make lint`, the
 unit tests, every action by its `./` path on fixtures and the shared Check
-workflow itself, so a change is proven before `@main` reaches every caller.
-Callers pin the branch, not a tag: there is no version to bump and no
-release to cut. A shared workflow runs the actions of its own commit, so
+workflow itself, so a change is proven before consumers pin the new commit. A shared workflow runs the actions of its own commit, so
 whatever ref a caller writes is the whole pipeline it gets.
 
 ## Where to read

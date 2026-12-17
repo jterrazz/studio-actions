@@ -19,8 +19,11 @@ test('a planned target needs matching evidence through verify',()=>{
     const needs=Object.fromEntries(['plan','build','scan','deploy','verify'].map(stage=>[stage,{result:'success'}]));
     const target={env:'prod',tag:'sha-abc',sha:'abc'};
     const success={...target,digest:'wanted',outcome:'success'};
-    const reports={plan:{deployments:[target]},builds:[success],deploys:[success],verifies:[success]};
+    const reports={plan:{deployments:[target]},builds:[{...success,image:'registry/app'}],scans:[{tag:target.tag,image:'registry/app@wanted',outcome:'clean',enforced:true}],deploys:[success],verifies:[success]};
     assertDelivered(reports,needs);
+    for(const scans of [[],[{...reports.scans[0],image:'registry/app:sha-abc'}],[{...reports.scans[0],image:'registry/app@other'}],[{...reports.scans[0],outcome:'error'}]]){
+        assert.throws(()=>assertDelivered({...reports,scans},needs),/Incomplete/);
+    }
     assertDelivered({plan:{deployments:[]}},needs);
     assert.throws(()=>assertDelivered(reports,{...needs,deploy:{result:'skipped'}}),/Incomplete/);
     for(const verifies of [[],[{...success,superseded:true}],[{...success,digest:'other'}]]){
@@ -43,4 +46,23 @@ test('the registry preflight retries DNS failure, accepts only the 401 challenge
     assert.equal(probe('dns\n401\n'),0);
     assert.equal(probe('200\n401\n'),0);
     assert.equal(probe('dns\n200\n403\n401\n'),1);
+});
+
+test('staging refuses another checkout and malformed or injected digests', async t => {
+    const {mkdtempSync,writeFileSync,rmSync}=await import('node:fs');
+    const {tmpdir}=await import('node:os');
+    const dir=mkdtempSync(tmpdir()+'/stage-');
+    t.after(()=>rmSync(dir,{recursive:true,force:true}));
+    const sha=spawnSync('git',['rev-parse','HEAD']).stdout;
+    const valid='sha256:'+'a'.repeat(64)+'\n';
+    const read=(commit,digest)=>{
+        writeFileSync(dir+'/commit',commit);
+        writeFileSync(dir+'/digest',digest);
+        return spawnSync('bash',['scripts/staged-digest.sh',dir]);
+    };
+    assert.equal(read(sha,valid).stdout.toString(),valid);
+    assert.notEqual(read('f'.repeat(40)+'\n',valid).status,0);
+    for(const digest of ['sha-1234567',valid+'extra=input\n',valid+'\n','sha256:a\n']){
+        assert.notEqual(read(sha,digest).status,0);
+    }
 });

@@ -1,8 +1,6 @@
 # Developing
 
-A change here is an edit to a workflow, an action or a script, and it
-reaches every caller on its next run: callers pin `@main`, with no version to
-bump and no release to cut. This guide says which file a change opens, the
+A change here is an edit to a workflow, an action or a script, and each consumer adopts the change by updating its commit pin. This guide says which file a change opens, the
 rules the layout holds to, and what has to move in step.
 
 ## Which file a change opens

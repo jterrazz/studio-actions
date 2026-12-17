@@ -33,7 +33,7 @@ on:
 jobs:
     check:
         name: Check
-        uses: jterrazz/studio-actions/.github/workflows/check.yaml@main
+        uses: jterrazz/studio-actions/.github/workflows/check.yaml@<full-commit-sha>
         # with: { browsers: true } provisions chromium for specification.website() suites
 ```
 
@@ -56,7 +56,7 @@ jobs:
         permissions:
             contents: read
             id-token: write
-        uses: jterrazz/studio-actions/.github/workflows/publish-npm.yaml@main
+        uses: jterrazz/studio-actions/.github/workflows/publish-npm.yaml@<full-commit-sha>
 ```
 
 npm's trusted publisher, configured once on npmjs.com by the package's
@@ -90,7 +90,7 @@ jobs:
         permissions:
             contents: read
             id-token: write
-        uses: jterrazz/studio-actions/.github/workflows/deploy.yaml@main
+        uses: jterrazz/studio-actions/.github/workflows/deploy.yaml@<full-commit-sha>
         with:
             image-name: my-app
 ```
@@ -151,14 +151,10 @@ it merges by itself.
 
 ## Pinning the pipeline
 
-`@main` is the default: the pipeline moves under every caller at once. The
-ref after `@` is the whole pipeline a run uses, its actions and scripts
-included, so a caller that wants a frozen one writes a commit instead, and a
-change here is tried in one repository by writing its branch:
-
-```yaml
-uses: jterrazz/studio-actions/.github/workflows/deploy.yaml@<branch or commit>
-```
+Use the full commit SHA of a green Self-test for every shared action and
+workflow in a repository. Update all references together in a pull request.
+When the cluster is rebuilt, refresh the public server CA from the node
+console in `actions/connect-cluster/server-ca.crt` before updating callers.
 
 ## A probe of its own
 
