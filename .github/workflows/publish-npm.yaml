@@ -12,10 +12,10 @@ on:
         default: false
         type: boolean
 
-# invariant: every job fetches this workflow's own commit of studio-actions beside the workspace
-# ("Fetch the pipeline") and calls its actions from there, so the ref a caller writes after `@`
-# is the whole pipeline it runs: a branch runs the branch's actions, a commit pins them all.
-# Beside the workspace, never inside it: a caller's lint, tests and image build read their tree.
+# invariant: $/ resolves each action at the reusable workflow commit.
+permissions:
+  contents: read
+
 jobs:
   # value: no mutation: the push or the pull request that brought this commit measured it.
   check:
@@ -24,15 +24,11 @@ jobs:
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Fetch the pipeline
-        env:
-          REPOSITORY: ${{ job.workflow_repository }}
-          COMMIT: ${{ job.workflow_sha }}
-        run: git clone --quiet --depth 1 --revision "$COMMIT" "https://github.com/$REPOSITORY" "$GITHUB_WORKSPACE/../.studio-actions"
+        with:
+          persist-credentials: false
 
       - name: Check
-        uses: ./../.studio-actions/actions/check
+        uses: $/actions/check
         with:
           node-version: ${{ inputs.node-version }}
           browsers: ${{ inputs.browsers }}
@@ -47,7 +43,7 @@ jobs:
     # signs with it: no token is stored. npm trusts one workflow file per package, by name.
     permissions:
       contents: read
-      id-token: write
+      id-token: write # Federate this job without a long-lived credential.
     env:
       npm_config_audit: "false"
       npm_config_fund: "false"
@@ -55,6 +51,8 @@ jobs:
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0

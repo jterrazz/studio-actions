@@ -41,6 +41,7 @@ runs:
     # March 2026, and a binary pinned by version and checksum cannot move under us. The version is
     # weeks old on purpose, the same quarantine the Renovate preset gives every other dependency.
     - name: Install Trivy
+      id: trivy
       shell: bash
       env:
         VERSION: "0.77.0"
@@ -52,8 +53,7 @@ runs:
           "https://github.com/aquasecurity/trivy/releases/download/v${VERSION}/${archive}"
         echo "${SHA256}  $RUNNER_TEMP/$archive" | sha256sum --check --quiet
         tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" trivy
-        echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
-        echo "day=$(date -u +%Y-%m-%d)" >> "$GITHUB_ENV"
+        echo "day=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
 
     # value: the vulnerability database is ~60 MB and refreshed several times a day; one cache
     # entry per day keeps every scan of that day off the download.
@@ -61,7 +61,7 @@ runs:
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.cache/trivy
-        key: trivy-db-${{ runner.arch }}-${{ env.day }}
+        key: trivy-db-${{ runner.arch }}-${{ steps.trivy.outputs.day }}
         restore-keys: trivy-db-${{ runner.arch }}-
 
     # invariant: the gate is CRITICAL with a published fix. A fixable critical fails the run
@@ -98,7 +98,7 @@ runs:
 
         # hazard: a scanner that cannot run (registry, database) is an outage, not a finding: it
         # fails the run only once the gate is enforced.
-        if ! trivy image --quiet "${ignore[@]}" --severity CRITICAL,HIGH --format json \
+        if ! "$RUNNER_TEMP/trivy" image --quiet "${ignore[@]}" --severity CRITICAL,HIGH --format json \
           --output "$RUNNER_TEMP/trivy.json" "$IMAGE"; then
           jq -n --arg tag "$TAG" --arg image "$IMAGE" --argjson enforced "$ENFORCE" \
             '{tag: $tag, image: $image, outcome: "error", enforced: $enforced, critical: 0, high: 0, fixableCritical: 0, exceptions: 0, findings: []}' > "$report"

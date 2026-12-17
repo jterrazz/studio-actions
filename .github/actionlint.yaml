@@ -5,6 +5,5 @@ self-hosted-runner:
 paths:
   .github/workflows/*.yaml:
     ignore:
-      # outside: the job context of a called workflow (its own repository and commit) is newer
-      # than the actionlint release that judges it; Self-test runs a workflow that reads both.
-      - 'property "workflow_(repository|sha)" is not defined in object type'
+      # outside: 1.7.12 predates $/. Self-test resolves these actions on GitHub.
+      - 'specifying action "\$/actions/[a-z-]+" in invalid format because ref is missing'
