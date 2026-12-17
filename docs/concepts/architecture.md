@@ -107,7 +107,9 @@ Plan ─┬─ Check ───────────────────�
   the chart Plan rendered with, and that digest, as an artifact.
   Its layers come from GitHub's cache, one scope per image, so a push that
   keeps the lockfile skips both `npm ci` layers.
-- **Scan** reads that image with Trivy before anything deploys it.
+- **Scan** downloads the same stage as Deploy. Both compare its commit to
+  the checkout. Trivy reads the image by digest even if its tag has moved.
+  Summary requires the scan report to name the exact image Build pushed.
 - **Deploy · \<env\>** rolls it out with `helm upgrade --install`, by digest,
   one job per environment, inside the GitHub environment of that name: its
   branch policy decides which refs deploy, and the job's history is the

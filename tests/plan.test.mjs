@@ -82,7 +82,7 @@ test('a tag on an app with no release environment deploys nothing', () => {
 });
 
 test('a production-only app deploys to prod', () => {
-    const result = plan({ manifest: manifest('shared'), event: 'workflow_dispatch', ref: 'refs/heads/main', refName: 'main', sha: SHA });
+    const result = plan({ manifest: manifest('push-only'), event: 'workflow_dispatch', ref: 'refs/heads/main', refName: 'main', sha: SHA });
 
     assert.deepEqual(result.deployments.map((d) => [d.env, d.alias]), [['prod', 'latest']]);
 });

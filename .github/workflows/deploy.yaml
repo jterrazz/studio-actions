@@ -60,7 +60,8 @@ jobs:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Fetch the pipeline
+      - &fetch-pipeline
+        name: Fetch the pipeline
         env:
           REPOSITORY: ${{ job.workflow_repository }}
           COMMIT: ${{ job.workflow_sha }}
@@ -97,11 +98,7 @@ jobs:
           # value: the whole history only for mutation.
           fetch-depth: ${{ inputs.mutation && github.event_name == 'push' && '0' || '1' }}
 
-      - name: Fetch the pipeline
-        env:
-          REPOSITORY: ${{ job.workflow_repository }}
-          COMMIT: ${{ job.workflow_sha }}
-        run: git clone --quiet --depth 1 --revision "$COMMIT" "https://github.com/$REPOSITORY" "$GITHUB_WORKSPACE/../.studio-actions"
+      - *fetch-pipeline
 
       - name: Check
         uses: ./../.studio-actions/actions/check
@@ -135,13 +132,9 @@ jobs:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ matrix.build.ref }}
+          ref: ${{ matrix.build.sha }}
 
-      - name: Fetch the pipeline
-        env:
-          REPOSITORY: ${{ job.workflow_repository }}
-          COMMIT: ${{ job.workflow_sha }}
-        run: git clone --quiet --depth 1 --revision "$COMMIT" "https://github.com/$REPOSITORY" "$GITHUB_WORKSPACE/../.studio-actions"
+      - *fetch-pipeline
 
       - name: Connect to infrastructure
         uses: ./../.studio-actions/actions/connect-infra
@@ -179,23 +172,31 @@ jobs:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ matrix.build.ref }}
+          ref: ${{ matrix.build.sha }}
           sparse-checkout: .trivyignore.yaml
           sparse-checkout-cone-mode: false
 
-      - name: Fetch the pipeline
-        env:
-          REPOSITORY: ${{ job.workflow_repository }}
-          COMMIT: ${{ job.workflow_sha }}
-        run: git clone --quiet --depth 1 --revision "$COMMIT" "https://github.com/$REPOSITORY" "$GITHUB_WORKSPACE/../.studio-actions"
+      - *fetch-pipeline
 
       - name: Connect to infrastructure
         uses: ./../.studio-actions/actions/connect-infra
 
+      - name: Download the build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: stage-${{ matrix.build.tag }}
+          path: ${{ runner.temp }}/studio-stage
+
+      - name: Match the build to this checkout
+        id: stage
+        run: |
+          digest=$(bash "$GITHUB_WORKSPACE/../.studio-actions/scripts/staged-digest.sh" "$RUNNER_TEMP/studio-stage")
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
       - name: Scan image
         uses: ./../.studio-actions/actions/scan-image
         with:
-          image: ${{ env.REGISTRY }}/${{ inputs.image-name }}:${{ matrix.build.tag }}
+          image: ${{ env.REGISTRY }}/${{ inputs.image-name }}@${{ steps.stage.outputs.digest }}
           tag: ${{ matrix.build.tag }}
           summary: false
           report: scan-${{ matrix.build.short }}
@@ -229,13 +230,9 @@ jobs:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ matrix.target.ref }}
+          ref: ${{ matrix.target.sha }}
 
-      - name: Fetch the pipeline
-        env:
-          REPOSITORY: ${{ job.workflow_repository }}
-          COMMIT: ${{ job.workflow_sha }}
-        run: git clone --quiet --depth 1 --revision "$COMMIT" "https://github.com/$REPOSITORY" "$GITHUB_WORKSPACE/../.studio-actions"
+      - *fetch-pipeline
 
       - name: Connect to infrastructure
         uses: ./../.studio-actions/actions/connect-infra
@@ -271,11 +268,7 @@ jobs:
       matrix:
         target: ${{ fromJSON(needs.plan.outputs.deployments) }}
     steps:
-      - name: Fetch the pipeline
-        env:
-          REPOSITORY: ${{ job.workflow_repository }}
-          COMMIT: ${{ job.workflow_sha }}
-        run: git clone --quiet --depth 1 --revision "$COMMIT" "https://github.com/$REPOSITORY" "$GITHUB_WORKSPACE/../.studio-actions"
+      - *fetch-pipeline
 
       - name: Connect to infrastructure
         uses: ./../.studio-actions/actions/connect-infra
@@ -305,11 +298,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Fetch the pipeline
-        env:
-          REPOSITORY: ${{ job.workflow_repository }}
-          COMMIT: ${{ job.workflow_sha }}
-        run: git clone --quiet --depth 1 --revision "$COMMIT" "https://github.com/$REPOSITORY" "$GITHUB_WORKSPACE/../.studio-actions"
+      - *fetch-pipeline
 
       - name: Write summary
         uses: ./../.studio-actions/actions/write-summary

@@ -289,15 +289,18 @@ function mainCheck() {
 }
 
 // invariant: an empty deployment plan can be intentional. A planned environment cannot disappear.
-export function assertDelivered({plan, builds, deploys, verifies}, needs) {
+export function assertDelivered({plan, builds, scans, deploys, verifies}, needs) {
     if (needs.plan?.result !== 'success') return;
     if (!Array.isArray(plan?.deployments)) throw new Error('Missing plan report');
     for (const target of plan.deployments) {
         const build = builds.find(item => item.sha === target.sha && item.tag === target.tag);
+        const scan = scans?.find(item => item.tag === target.tag);
         const deploy = deploys.find(item => item.env === target.env && item.tag === target.tag);
         const verify = verifies.find(item => item.env === target.env);
         if (!['build','scan','deploy','verify'].every(stage => needs[stage]?.result === 'success') ||
-            !build?.digest || deploy?.digest !== build.digest || verify?.digest !== build.digest ||
+            !build?.digest || scan?.image !== `${build.image}@${build.digest}` ||
+            !['clean','findings'].includes(scan.outcome) || !scan.enforced ||
+            deploy?.digest !== build.digest || verify?.digest !== build.digest ||
             deploy.outcome !== 'success' || verify.outcome !== 'success' || verify.superseded) {
             throw new Error(`Incomplete delivery of ${target.env}. Inspect the plan, rollout and verification digests.`);
         }

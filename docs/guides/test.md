@@ -1,6 +1,6 @@
 # Testing
 
-A change is proven here, at its own commit, before `@main` hands it to every
+A change is proven here, at its own commit, before a pin update hands it to a
 repository. `.github/workflows/self-test.yaml` (Self-test) runs on every
 push and pull request, and calls each action by its `./` path and the shared
 Check workflow by its own, so what runs is the change itself, not `main`'s
@@ -50,21 +50,6 @@ workflow as a whole by the dry run (it loads, plans and checks), and a
 deploy by a real run:
 
 1. Land the action change with its Self-test green.
-2. Run one app's Deploy by hand, `gh workflow run deploy.yaml -R jterrazz/<app>`,
-   and read its summary; the job log holds the same Markdown under
-   "Summary (Markdown)".
-3. Then let the other apps' next pushes or the weekly rebuild take it.
-
-A change to a shared workflow's own YAML (its jobs, needs, matrix or
-concurrency) is checked by actionlint here and executed only in a caller.
-Pointing one caller's `uses:` at a branch instead of `@main` runs the whole
-pipeline of that branch, its actions and scripts included, before `main` has
-it: a pull request's Check proves a branch that way, and a Deploy from the
-caller's `main` proves the rest.
-
-## The cost of being wrong
-
-Every caller references `@main`. A broken shared workflow lands on every
-repository's next run at once: revert the commit, and the next run of each
-caller is healed. A caller that cannot wait writes the last good commit
-after `@`, which pins every action with it.
+2. Update the full commit pin in one application and check its Deploy summary.
+3. Move the other pins after the first rollout succeeds. Revert the caller
+   pin to roll back the workflow and all its actions together.
