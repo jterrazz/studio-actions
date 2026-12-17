@@ -45,7 +45,7 @@ job in a Deploy run.
 | `go-version-file` | empty        | Sets Go up from a file such as `go.mod`; wins over `go-version`                           |
 | `browsers`        | `false`      | Provisions Playwright chromium, cached by the version the lockfile names                  |
 | `mutation`        | `true`       | Runs the `mutation` target, where the Makefile has one, over the change the event carries |
-| `dockerfile`      | `Dockerfile` | The file hadolint reads, when it exists; warnings only for now                            |
+| `dockerfile`      | `Dockerfile` | The file hadolint reads, when it exists; warnings and errors fail the check                            |
 | `manifest`        | `.infrastructure/manifest.yaml` | The app's manifest, rendered when it exists ([the manifest](#the-manifest)) |
 | `working-directory` | `.`        | The project's directory, where its Makefile is                                            |
 
@@ -264,12 +264,16 @@ facts behind the actions:
   chases it.
 - **build-image** runs Buildx with `network=host`, so buildkit resolves the
   registry's `*.ts.net` name through Tailscale; without it the push NXDOMAINs.
-- **deploy-app** creates the namespace `<app>-<env>` (`<app>` for a shared
-  app), labelled `studio.jterrazz.com/{tier,app,repository}` and its
-  environment or scope, with the RoleBinding the repository acts through,
-  before helm: the cluster's ownership policy reads both. It passes the
-  repository, which the chart stamps on the Deployment, and
-  `studio-infrastructure`'s `make redeploy-apps` reads it back.
+- **scan-image** signs a statement binding the image digest, source commit,
+  repository and run to the hashes of a Trivy CycloneDX inventory and
+  BuildKit provenance. The proof artifact stays in the caller for 30 days.
+  Keyless signing records the signing identity and a hash in Sigstore's
+  public transparency log.
+- **deploy-app** reconstructs the statement from its checkout and staged
+  digest. Cosign must verify a GitHub signature from the shared Deploy
+  workflow pinned by commit, for this caller and workflow SHA. It then
+  checks the platform-provided namespace, restricted Pod Security labels
+  and RoleBinding before Helm runs.
 - **prune-images** keeps a recent `sha-*` build because another run may be
   about to deploy it, and deletes a digest only when no kept tag shares it.
   The registry's blobs are swept by the infrastructure's weekly `registry-gc`.

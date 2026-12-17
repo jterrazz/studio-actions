@@ -3,6 +3,10 @@ name: Deploy
 on:
   workflow_call:
     inputs:
+      restore-release:
+        description: Rebuild only the current release from main, with the exact vX.Y.Z tag and commit separated by @
+        type: string
+        default: ""
       image-name:
         description: The app's name, which is its image's (without registry prefix); must be the manifest's identity.name
         required: true
@@ -61,6 +65,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       # invariant: before the plan, so a manifest the chart refuses builds nothing and deploys nowhere.
       - name: Render manifest
@@ -76,6 +81,7 @@ jobs:
         with:
           image-name: ${{ inputs.image-name }}
           manifest: ${{ inputs.manifest }}
+          restore-release: ${{ inputs.restore-release }}
           report: plan
 
   # value: a schedule rebuilds a commit its push already checked, so it skips Check: the image is
@@ -190,6 +196,7 @@ jobs:
           tag: ${{ matrix.build.tag }}
           summary: false
           report: scan-${{ matrix.build.short }}
+          evidence: proof-${{ matrix.build.tag }}
 
   deploy:
     name: Deploy · ${{ matrix.target.env }}

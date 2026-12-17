@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# invariant: hadolint over the Dockerfile, warnings only for now: every finding becomes an
-# annotation on its line and the count becomes the gate's note, and nothing fails until the
-# images are rebuilt to the standard (studio-actions' pipeline vision, phase 4).
+# invariant: a warning or error blocks the image. An unavailable linter fails the gate too.
 # hazard: the binary, pinned by version and checksum, as Trivy is: nothing can move under it.
 set -euo pipefail
 dockerfile="$1"
@@ -13,11 +11,13 @@ if [ ! -x "$bin" ]; then
   echo "${sha256}  $bin" | sha256sum --check --quiet
   chmod +x "$bin"
 fi
-findings=$("$bin" --no-fail --format json "$dockerfile" || echo '[]')
+status=0
+findings=$("$bin" --failure-threshold warning --format json "$dockerfile") || status=$?
+findings=$(jq -ce 'map(select(.level == "warning" or .level == "error" or .level == "style"))' <<< "$findings")
 # outside: an annotation names its file from the repository's root, not the working directory.
 path=$(realpath --relative-to="${GITHUB_WORKSPACE:-.}" "$dockerfile")
 jq -r --arg path "$path" \
-  '.[] | "::warning file=\($path),line=\(.line),title=hadolint \(.code)::\(.message)"' <<< "$findings"
+  '.[] | "::error file=\($path),line=\(.line),title=hadolint \(.code)::\(.message)"' <<< "$findings"
 count=$(jq 'length' <<< "$findings")
 if [ "$count" -eq 0 ]; then
   echo "hadolint: $dockerfile follows every rule"
@@ -25,5 +25,6 @@ else
   note="$count warnings"
   if [ "$count" -eq 1 ]; then note="1 warning"; fi
   echo "$note" > "$GATE_NOTE_FILE"
-  echo "hadolint: $note in $path, reported and not enforced"
+  echo "hadolint: $note in $path, correct before building"
 fi
+exit "$status"

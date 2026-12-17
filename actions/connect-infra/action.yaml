@@ -38,6 +38,9 @@ inputs:
   # `repo:jterrazz@18480834/*:environment:*`, and reads nothing from Infisical. Which refs
   # may run in an environment is the environment's own branch policy (main, and v* for a
   # `deploy: release` one).
+  registry-login:
+    description: Set false for tailnet-only jobs that need no registry or Infisical access
+    default: "true"
   in-environment:
     description: "true when the calling job declares a GitHub environment: it joins the tailnet only, with the environment credential, and reads no registry account"
     default: "false"
@@ -61,7 +64,7 @@ runs:
   using: composite
   steps:
     - name: Fetch registry username
-      if: inputs.in-environment != 'true'
+      if: inputs.in-environment != 'true' && inputs.registry-login == 'true'
       uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
       with:
         method: oidc
@@ -75,7 +78,7 @@ runs:
         secret-name: REGISTRY_PUSH_USERNAME
 
     - name: Fetch registry password
-      if: inputs.in-environment != 'true'
+      if: inputs.in-environment != 'true' && inputs.registry-login == 'true'
       uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
       with:
         method: oidc
@@ -142,7 +145,7 @@ runs:
     # target from tailscaled itself, and the pair pinned in /etc/hosts. Nothing
     # is hardcoded: a repave that renames the node changes only the CNAME.
     - name: Resolve the registry over the tailnet
-      if: inputs.in-environment != 'true'
+      if: inputs.in-environment != 'true' && inputs.registry-login == 'true'
       shell: bash
       env:
         REGISTRY: ${{ inputs.registry }}
@@ -163,14 +166,14 @@ runs:
         exit 1
 
     - name: Verify the registry challenge
-      if: inputs.in-environment != 'true'
+      if: inputs.in-environment != 'true' && inputs.registry-login == 'true'
       shell: bash
       env:
         REGISTRY: ${{ inputs.registry }}
       run: '"$GITHUB_ACTION_PATH/../../scripts/registry-ready.sh"'
 
     - name: Log in to registry
-      if: inputs.in-environment != 'true'
+      if: inputs.in-environment != 'true' && inputs.registry-login == 'true'
       uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
       with:
         registry: ${{ inputs.registry }}

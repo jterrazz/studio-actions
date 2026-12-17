@@ -20,7 +20,7 @@ export function environmentsOf(manifest) {
 }
 
 /** Resolve the builds and deployments of one run. Throws on an environment naming neither value. */
-export function plan({ manifest, event, ref, refName, sha, newestTag, defaultBranch = 'main' }) {
+export function plan({ manifest, event, ref, refName, sha, newestTag, restoreRelease, defaultBranch = 'main' }) {
     const environments = environmentsOf(manifest);
     const unnamed = environments.filter(([, deploy]) => !DEPLOY_VALUES.includes(deploy)).map(([name]) => name);
     if (unnamed.length > 0) {
@@ -28,7 +28,14 @@ export function plan({ manifest, event, ref, refName, sha, newestTag, defaultBra
     }
 
     const sources = [];
-    if (ref.startsWith('refs/tags/v')) {
+    if (restoreRelease) {
+        if (event !== 'workflow_dispatch' || ref !== `refs/heads/${defaultBranch}` ||
+            !/^v[0-9]+\.[0-9]+\.[0-9]+@[a-f0-9]{40}$/u.test(restoreRelease) ||
+            !newestTag || restoreRelease !== `${newestTag.name}@${newestTag.sha}`) {
+            throw new Error('restore-release requires a dispatch on main and the current release tag and commit');
+        }
+        sources.push({ when: 'release', ref: `refs/tags/${newestTag.name}`, sha: newestTag.sha, alias: newestTag.name });
+    } else if (ref.startsWith('refs/tags/v')) {
         sources.push({ when: 'release', ref, sha, alias: refName });
     } else if (ref === `refs/heads/${defaultBranch}`) {
         sources.push({ when: 'push', ref: sha, sha, alias: 'latest' });
@@ -57,7 +64,7 @@ export function plan({ manifest, event, ref, refName, sha, newestTag, defaultBra
         .filter(([env]) => !deployments.some((deployment) => deployment.env === env))
         .map(([env, deploy]) => ({ env, deploy }));
 
-    return { builds, deployments, untouched, environments: environments.map(([env, deploy]) => ({ env, deploy })) };
+    return { builds, deployments, untouched };
 }
 
 function main() {
@@ -66,7 +73,7 @@ function main() {
     const newestTag = env.NEWEST_TAG ? { name: env.NEWEST_TAG, sha: env.NEWEST_TAG_SHA } : null;
     let result;
     try {
-        result = plan({ manifest, event: env.EVENT, ref: env.REF, refName: env.REF_NAME, sha: env.SHA, newestTag, defaultBranch: env.DEFAULT_BRANCH || 'main' });
+        result = plan({ manifest, event: env.EVENT, ref: env.REF, refName: env.REF_NAME, sha: env.SHA, newestTag, restoreRelease: env.RESTORE_RELEASE, defaultBranch: env.DEFAULT_BRANCH || 'main' });
     } catch (error) {
         console.log(`::error file=${env.MANIFEST}::${error.message}`);
         process.exit(1);
@@ -75,7 +82,6 @@ function main() {
         image: env.IMAGE,
         manifest: env.MANIFEST,
         event: env.EVENT,
-        ref: env.REF,
         refName: env.REF_NAME,
         sha: env.SHA,
         message: env.COMMIT_MESSAGE ?? '',

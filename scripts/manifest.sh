@@ -97,16 +97,17 @@ if [ "${#failed[@]}" -eq 0 ]; then
   fi
   for environment in $environments; do
     # shellcheck disable=SC2059
-  release=$(printf "$pattern" "$name" "$environment")
-    # shellcheck disable=SC2016 # backquotes of Traefik's rule, not the shell's
-    hosts=$(yq -r 'select(.kind == "IngressRoute") | .spec.routes[].match' "$RUNNER_TEMP/studio-render/$release.yaml" \
-      | sed -n 's/^Host(`\([^`]*\)`).*/\1/p' | sort -u)
-    for host in $hosts; do
-      if [ "$(HOST="$host" APP="$name" yq '.applications[strenv(APP)].hosts // [] | contains([strenv(HOST)])' "$grants")" != "true" ]; then
+    release=$(printf "$pattern" "$name" "$environment")
+    routes="$RUNNER_TEMP/studio-render/$release.routes"
+    yq -N -o=json -I=0 'select(.kind == "IngressRoute") | .spec' "$RUNNER_TEMP/studio-render/$release.yaml" |
+      jq -r '.entryPoints[] as $listener | .routes[] | [$listener,(.match | split("`")[1])] | @tsv' > "$routes" ||
+      fail "unreadable routes" "grants"
+    while IFS=$'\t' read -r listener host; do
+      if [ "$(HOST="$host" ENTRY="$listener" APP="$name" ENVIRONMENT="$environment" yq '.applications[strenv(APP)].routes[strenv(ENVIRONMENT)][strenv(ENTRY)] // [] | contains([strenv(HOST)])' "$grants")" != "true" ]; then
         failed+=("$environment")
         echo "::error file=$annotated,title=Manifest · $environment::$host is not granted to $name: add it to applications in $CHART_REPOSITORY's src/kubernetes/policy/applications.yaml, merged before this deploys"
       fi
-    done
+    done < "$routes"
   done
 fi
 

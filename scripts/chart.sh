@@ -5,7 +5,7 @@
 # that version. Build pulls the version and takes it only when its digest is the pin
 # (chart_verify); Check renders with a copy whose digest is the pin too (chart_fetch). So what
 # Check judged is what Deploy installs, every file at every depth.
-# invariant: the digest is studio-infrastructure's src/scripts/chart-digest.sh, repeated here: in
+# invariant: the digest is studio-infrastructure's tools/deliver/chart.sh, repeated here: in
 # the unpacked chart, every regular file, sorted bytewise by its path `./<path>`, one line
 # `<sha256 of its bytes>  ./<path>` each; the digest is `sha256:` + the sha256 of those lines.
 # Nothing is excluded, Chart.yaml counts as `helm package` writes it, and an archive holding

@@ -19,17 +19,14 @@ inputs:
   summary:
     description: Write the findings to the job's summary ("false" when a Summary job renders them)
     default: "true"
+  evidence:
+    description: Sign this run's digest, inventory and build provenance after the scan
+    default: ""
   report:
     description: Name of the artifact the scan report is uploaded as (empty uploads none)
     default: ""
 
 outputs:
-  critical:
-    description: Critical findings
-    value: ${{ steps.scan.outputs.critical }}
-  high:
-    description: High findings
-    value: ${{ steps.scan.outputs.high }}
   fixable-critical:
     description: Critical findings with a published fix, the ones the gate blocks on
     value: ${{ steps.scan.outputs.fixable-critical }}
@@ -120,8 +117,6 @@ runs:
           --argjson exceptions "$exceptions" --argjson findings "$findings" \
           '{tag: $tag, image: $image, outcome: $outcome, enforced: $enforced, critical: $critical, high: $high, fixableCritical: $fixable, exceptions: $exceptions, findings: $findings}' > "$report"
         {
-          echo "critical=$critical"
-          echo "high=$high"
           echo "fixable-critical=$fixable"
         } >> "$GITHUB_OUTPUT"
 
@@ -156,3 +151,19 @@ runs:
         path: ${{ runner.temp }}/studio-report/scan-*.json
         retention-days: 7
         if-no-files-found: ignore
+
+    - name: Sign release evidence
+      if: inputs.evidence != ''
+      shell: bash
+      env:
+        IMAGE: ${{ inputs.image }}
+      run: bash "$GITHUB_ACTION_PATH/../../scripts/evidence.sh" sign "$IMAGE" "$RUNNER_TEMP/studio-proof"
+
+    - name: Retain the signed evidence
+      if: inputs.evidence != ''
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ${{ inputs.evidence }}
+        path: ${{ runner.temp }}/studio-proof/
+        if-no-files-found: error
+        retention-days: 30

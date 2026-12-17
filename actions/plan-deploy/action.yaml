@@ -2,6 +2,9 @@ name: Plan deploy
 description: Read the app's manifest and the event, and list the builds and deployments this run makes
 
 inputs:
+  restore-release:
+    description: Current release tag and commit to recover
+    default: ""
   image-name:
     description: Image name (without registry prefix)
     required: true
@@ -29,6 +32,7 @@ runs:
       env:
         IMAGE: ${{ inputs.image-name }}
         MANIFEST: ${{ inputs.manifest }}
+        RESTORE_RELEASE: ${{ inputs.restore-release }}
         EVENT: ${{ github.event_name }}
         REF: ${{ github.ref }}
         REF_NAME: ${{ github.ref_name }}
@@ -41,11 +45,10 @@ runs:
         yq -o json '.' "$MANIFEST" > "$MANIFEST_JSON"
         # invariant: the newest `v*` tag, which a schedule rebuilds for the `release` environments
         # and the summary names as what they run; its commit is the peeled tag's.
-        NEWEST_TAG=$(git ls-remote --tags --refs origin 'refs/tags/v*' | sed 's#.*refs/tags/##' | sort -V | tail -n 1)
+        NEWEST_TAG=$(git tag --list 'v*' --sort=version:refname | tail -n 1)
         NEWEST_TAG_SHA=""
         if [ -n "$NEWEST_TAG" ]; then
-          NEWEST_TAG_SHA=$(git ls-remote origin "refs/tags/$NEWEST_TAG^{}" | cut -f1)
-          if [ -z "$NEWEST_TAG_SHA" ]; then NEWEST_TAG_SHA=$(git ls-remote origin "refs/tags/$NEWEST_TAG" | cut -f1); fi
+          NEWEST_TAG_SHA=$(git rev-parse --verify --end-of-options "refs/tags/$NEWEST_TAG^{commit}")
         fi
         COMMIT_MESSAGE=$(git log -1 --format=%s 2>/dev/null || true)
         export NEWEST_TAG NEWEST_TAG_SHA COMMIT_MESSAGE
