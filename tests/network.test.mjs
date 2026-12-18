@@ -5,23 +5,26 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-test('only environment jobs can opt into the deploy tag on main and releases', (t) => {
+test('environment jobs require the dedicated deploy credential on main and releases', (t) => {
     const dir = mkdtempSync(join(tmpdir(), 'credential-'));
     t.after(() => rmSync(dir, { recursive: true, force: true }));
     const action = readFileSync('actions/connect-infra/action.yaml', 'utf8');
     const workflow = readFileSync('.github/workflows/deploy.yaml', 'utf8');
+    const client = 'TV53vwCkzz11CNTRL-kVTbbi1Yob11CNTRL';
+    assert.equal(action.split('tailscale-environment-client-id:')[1].match(/default: "([^"]+)"/)[1], client);
+    assert.equal(action.split('tailscale-environment-audience:')[1].match(/default: "([^"]+)"/)[1], 'api.tailscale.com/' + client);
     for (const source of [workflow, action]) {
-        assert.equal(source.split('tailscale-environment-tag:')[1].match(/default: "([^"]+)"/)[1], 'tag:ci,tag:ci-deploy');
+        assert.equal(source.split('tailscale-environment-tag:')[1].match(/default: "([^"]+)"/)[1], 'tag:ci-deploy');
     }
     assert.ok(workflow.includes('tailscale-environment-tag: ${{ inputs.tailscale-environment-tag }}'));
     assert.ok(action.includes('ENVIRONMENT_TAG: ${{ inputs.tailscale-environment-tag }}'));
     const script = action.split('IN_ENVIRONMENT:')[1].split('run: |')[1].split('- name: Connect Tailscale')[0];
     for (const REF of ['refs/heads/main', 'refs/tags/v1']) {
         for (const [IN_ENVIRONMENT, ENVIRONMENT_TAG, expected] of [
-            ['true', 'tag:ci', 'tag:ci'],
+            ['true', 'tag:ci', null],
             ['true', 'tag:ci-deploy', 'tag:ci-deploy'],
             ['false', 'tag:ci-deploy', 'tag:ci'],
-            ['true', 'tag:ci,tag:ci-deploy', 'tag:ci,tag:ci-deploy'],
+            ['true', 'tag:ci,tag:ci-deploy', null],
             ['false', 'tag:ci,tag:ci-deploy', 'tag:ci'],
             ['true', 'tag:ci,tag:other', null],
             ['true', 'tag:ci\nextra=value', null],

@@ -26,17 +26,9 @@ run, or a branch's, is trusted by none of them, so it cannot deploy.
 
 The Deploy job declares a GitHub environment, which turns its token's subject
 into `repo:…:environment:<env>`. Tailscale trusts it through a third
-credential, `studio-ci-deploy`. Deploy requests `tag:ci,tag:ci-deploy` until the credential
-can issue `tag:ci-deploy` alone. During this time even a job in an environment
-created on a branch can reach the same tailnet services as Build.
-If the credential has both tags, requesting either one alone requires
-explicit ownership in the [tailnet policy](https://tailscale.com/docs/features/tags).
-The default matches the full set during the transition. This retains all access of `tag:ci`.
-The job never retries with a wider set.
-
-Set the Deploy input `tailscale-environment-tag` to `tag:ci-deploy` for the
-first rollout with the restricted credential. The policy lets that tag
-reach only the node's API server on TCP 6443. A refused tag fails the job.
+credential, `studio-ci-deploy-v2`. It grants Auth Keys Write for
+`tag:ci-deploy` alone. The action rejects any other environment tag before
+joining the tailnet. Build and Verify keep their separate ref credentials.
 The environment's branch policy still limits a real deploy to `main` and
 `v*`. Infisical does not trust it, so that job holds no registry account:
 Build stages the chart and the digest for it. The cluster reads the token's
@@ -44,13 +36,8 @@ Build stages the chart and the digest for it. The cluster reads the token's
 
 The tailnet policy names the hosts `agent-mac`, `cluster-host` and `macbook`.
 Its deploy grant targets `tag:cluster` on TCP 6443. The policy tests deny
-TCP 22, 80, 443 and 9100 from `tag:ci-deploy`. The grant and tests live in
+TCP 22, 80 and 443 from `tag:ci-deploy`. The grant and tests live in
 `studio-infrastructure/src/kubernetes/policy/tailscale.json`.
-
-Keep the old credential until every active caller pins the restricted
-workflow, older runs have drained and a production job has proved the API
-reachable and SSH and HTTPS blocked. Then revoke the old credential. Build and Verify use separate ref credentials for
-registry access.
 
 ## What the trust still leaves open
 
