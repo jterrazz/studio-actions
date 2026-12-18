@@ -44,7 +44,7 @@ inputs:
   in-environment:
     description: "true when the calling job declares a GitHub environment: it joins the tailnet only, with the environment credential, and reads no registry account"
     default: "false"
-  # invariant: studio-ci-deploy-v2 trusts any environment. Its only tag
+  # invariant: studio-ci-deploy trusts any environment. Its only tag
   # reaches the cluster API. Build hands the chart and digest to Deploy.
   tailscale-environment-tag:
     description: Exact tag set for the environment credential
