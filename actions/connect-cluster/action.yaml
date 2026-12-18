@@ -72,3 +72,11 @@ runs:
         chmod 600 "$RUNNER_TEMP/kubeconfig"
         echo "KUBECONFIG=$RUNNER_TEMP/kubeconfig" >> "$GITHUB_ENV"
         KUBECONFIG="$RUNNER_TEMP/kubeconfig" kubectl auth whoami
+
+    # value: temporary evidence during the environment credential cutover.
+    - name: Check deploy access
+      if: github.repository == 'jterrazz/studio-prober' && contains(github.job, 'deploy')
+      shell: bash
+      env:
+        API_SERVER: ${{ inputs.api-server }}
+      run: bash "$GITHUB_ACTION_PATH/../../scripts/check-deploy-access.sh"
