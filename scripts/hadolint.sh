@@ -5,9 +5,14 @@ set -euo pipefail
 dockerfile="$1"
 version="2.15.1"
 sha256="f6198ef8090f404dbb771abfee086eb8c48ac177f30da7fd3510aca35b344b5d"
+arch=arm64
+if [[ $(uname -m) == x86_64 ]]; then
+  arch=x86_64
+  sha256=c7187db94eeeeca956519a6af171adc31453941a1e777961f6e680f697c8c507
+fi
 bin="$RUNNER_TEMP/hadolint-$version"
 if [ ! -x "$bin" ]; then
-  curl -fsSL -o "$bin" "https://github.com/hadolint/hadolint/releases/download/v${version}/hadolint-linux-arm64"
+  curl -fsSL -o "$bin" "https://github.com/hadolint/hadolint/releases/download/v${version}/hadolint-linux-$arch"
   echo "${sha256}  $bin" | sha256sum --check --quiet
   chmod +x "$bin"
 fi

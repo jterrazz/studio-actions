@@ -5,6 +5,7 @@ name: Self-test
 # needs an identity only a caller holds: its jobs are proven by their parts here.
 on:
   push:
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -20,6 +21,7 @@ jobs:
   docs:
     name: Docs
     runs-on: ubuntu-26.04-arm
+    timeout-minutes: 15
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -36,12 +38,20 @@ jobs:
 
   scripts:
     name: Scripts
+    outputs:
+      scan: ${{ steps.changes.outputs.scan }}
     runs-on: ubuntu-26.04-arm
+    timeout-minutes: 15
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
+
+      - name: Classify changes
+        id: changes
+        uses: $/actions/changes
 
       # hazard: the binary, pinned by version and checksum, as every tool these workflows fetch.
       - name: Lint the workflows
@@ -91,6 +101,7 @@ jobs:
   manifest:
     name: Manifest · fixtures
     runs-on: ubuntu-26.04-arm
+    timeout-minutes: 15
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -163,6 +174,7 @@ jobs:
     name: Expect the dry Deploy to deploy nothing
     needs: deploy
     runs-on: ubuntu-26.04-arm
+    timeout-minutes: 15
     permissions:
       actions: read # Check the nested run artifacts.
     steps:
@@ -183,6 +195,7 @@ jobs:
   check-passing:
     name: Check · passing fixture
     runs-on: ubuntu-26.04-arm
+    timeout-minutes: 15
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -216,6 +229,7 @@ jobs:
   check-failing:
     name: Check · failing fixture
     runs-on: ubuntu-26.04-arm
+    timeout-minutes: 15
     outputs:
       outcome: ${{ steps.check.outcome }}
     steps:
@@ -247,6 +261,7 @@ jobs:
     name: Expect the failing fixture to fail
     needs: [check-passing, check-failing]
     runs-on: ubuntu-26.04-arm
+    timeout-minutes: 15
     steps:
       - name: Assert the outcomes
         env:
@@ -257,8 +272,11 @@ jobs:
           test "$PASSING" = success && test "$FAILING" = failure
 
   scan:
+    needs: scripts
+    if: needs.scripts.outputs.scan == 'true'
     name: Scan · known-vulnerable image
     runs-on: ubuntu-26.04-arm
+    timeout-minutes: 15
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

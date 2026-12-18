@@ -40,8 +40,14 @@ if [[ $mode == verify ]]; then
 fi
 phase="install the pinned Cosign binary"
 cosign="$RUNNER_TEMP/cosign"
-curl -fsSL --retry 3 https://github.com/sigstore/cosign/releases/download/v3.1.6/cosign-linux-arm64 -o "$cosign"
-echo "bbb2ebc765f483cf9fac42da8763dddc2b55b350ee12ea0c44a520a6d6d52334  $cosign" | sha256sum --check --quiet
+arch=arm64
+sha=bbb2ebc765f483cf9fac42da8763dddc2b55b350ee12ea0c44a520a6d6d52334
+if [[ $(uname -m) == x86_64 ]]; then
+  arch=amd64
+  sha=318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6
+fi
+curl -fsSL --retry 3 https://github.com/sigstore/cosign/releases/download/v3.1.6/cosign-linux-$arch -o "$cosign"
+echo "$sha  $cosign" | sha256sum --check --quiet
 chmod 700 "$cosign"
 if [[ $mode == sign ]]; then
   cp "$statement" "$dir/release.json"

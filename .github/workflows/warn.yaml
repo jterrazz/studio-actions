@@ -32,6 +32,7 @@ jobs:
         permissions:
             id-token: write # Federate this job without a long-lived credential.
         runs-on: ubuntu-26.04-arm
+        timeout-minutes: 15
         steps:
             # invariant: a dispatch exercises the delivery path only after a real step failure.
             - name: Simulate CI failure

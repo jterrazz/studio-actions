@@ -1,0 +1,23 @@
+name: Changes
+description: Classify a pull request from its merged tree and base
+outputs:
+  code:
+    description: Run the application checks
+    value: ${{ steps.diff.outputs.code }}
+  mutation:
+    description: The change may affect mutation results
+    value: ${{ steps.diff.outputs.mutation }}
+  scan:
+    description: Exercise the scanner fixture
+    value: ${{ steps.diff.outputs.scan }}
+  alerts:
+    description: Check application alert rules
+    value: ${{ steps.diff.outputs.alerts }}
+runs:
+  using: composite
+  steps:
+    - id: diff
+      shell: bash
+      env:
+        BASE: ${{ github.event.pull_request.base.sha }}
+      run: '"$GITHUB_ACTION_PATH/../../scripts/changes.sh" >> "$GITHUB_OUTPUT"'

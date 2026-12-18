@@ -1,8 +1,8 @@
 # Testing
 
 A change is proven here, at its own commit, before a pin update hands it to a
-repository. `.github/workflows/self-test.yaml` (Self-test) runs on every
-push and pull request, and calls each action by its `./` path and the shared
+repository. `.github/workflows/self-test.yaml` (Self-test) runs on main and on each
+pull request, and calls each action by its `./` path and the shared
 Check workflow by its own, so what runs is the change itself, not `main`'s
 copy.
 

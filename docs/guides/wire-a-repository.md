@@ -18,6 +18,14 @@ Five rules hold everywhere:
   the whole opt-in to the CI cache ([the cache](../concepts/artifacts-cache.md)).
 - The files and jobs are named as [Naming](../reference/naming.md) says.
 
+## Runner selection
+
+Check and Deploy read the repository variable `STUDIO_RUNNER`. Leave it
+unset for hosted Arm. Only a private repository with its own registered
+runners can select `studio-vm`. Fork pull requests stay hosted. Set the
+variable to `ubuntu-latest` and start a fresh run for hosted x64 recovery.
+A queued job keeps its original labels. Every image still targets Arm.
+
 ## A library or a tool
 
 ```yaml
