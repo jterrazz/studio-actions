@@ -4,7 +4,7 @@ on:
   workflow_call:
     inputs:
       tailscale-environment-tag:
-        description: Tailscale tag requested only by the environment job
+        description: Exact Tailscale tag set requested only by the environment job
         type: string
         default: "tag:ci"
       restore-release:

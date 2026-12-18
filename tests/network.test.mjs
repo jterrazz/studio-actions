@@ -21,7 +21,10 @@ test('only environment jobs can opt into the deploy tag on main and releases', (
             ['true', 'tag:ci', 'tag:ci'],
             ['true', 'tag:ci-deploy', 'tag:ci-deploy'],
             ['false', 'tag:ci-deploy', 'tag:ci'],
-            ['true', 'tag:ci,tag:ci-deploy', null],
+            ['true', 'tag:ci,tag:ci-deploy', 'tag:ci,tag:ci-deploy'],
+            ['false', 'tag:ci,tag:ci-deploy', 'tag:ci'],
+            ['true', 'tag:ci,tag:other', null],
+            ['true', 'tag:ci\nextra=value', null],
         ]) {
             const GITHUB_OUTPUT = join(dir, REF.split('/').pop() + IN_ENVIRONMENT + ENVIRONMENT_TAG);
             const result = spawnSync('bash', ['-c', script], {

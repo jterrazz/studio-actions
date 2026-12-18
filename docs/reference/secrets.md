@@ -29,6 +29,12 @@ into `repo:…:environment:<env>`. Tailscale trusts it through a third
 credential, `studio-ci-deploy`. Deploy requests `tag:ci` until the credential
 can issue `tag:ci-deploy` alone. During this time even a job in an environment
 created on a branch can reach the same tailnet services as Build.
+If the credential has both tags, requesting either one alone requires
+explicit ownership in the [tailnet policy](https://tailscale.com/docs/features/tags).
+In that case set `tailscale-environment-tag` to `tag:ci,tag:ci-deploy` to
+match the full set during the transition. This retains all access of `tag:ci`.
+The job never retries with a wider set.
+
 Set the Deploy input `tailscale-environment-tag` to `tag:ci-deploy` for the
 first rollout with the restricted credential. The policy lets that tag
 reach only the node's API server on TCP 6443. A refused tag fails the job.
