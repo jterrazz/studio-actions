@@ -46,6 +46,10 @@ runs:
       run: |
         set -euo pipefail
         archive="trivy_${VERSION}_Linux-ARM64.tar.gz"
+        if [[ $(uname -m) == x86_64 ]]; then
+          archive="trivy_${VERSION}_Linux-64bit.tar.gz"
+          SHA256=c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+        fi
         curl -fsSL -o "$RUNNER_TEMP/$archive" \
           "https://github.com/aquasecurity/trivy/releases/download/v${VERSION}/${archive}"
         echo "${SHA256}  $RUNNER_TEMP/$archive" | sha256sum --check --quiet

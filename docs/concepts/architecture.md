@@ -66,8 +66,10 @@ What a red check shows:
 
 **Mutation** measures the lines a push or a pull request changed, since the
 commit the event started from, which is why the caller checks the whole
-history out only when mutation runs. A change to Markdown or the root
-`docs/` alone gives it nothing to measure, so it is recorded off with why.
+history out for pull requests and pushes that measure mutation. Check keeps
+its job on a pull request confined to root Markdown or the manual. It stops
+after classifying the diff. Delivery changes alone skip mutation. A missing
+base runs every gate.
 A release and a Deploy (unless the app asks with `mutation: true`) leave it
 off: the push that brought the commit measured it. A schedule skips Check
 altogether: it rebuilds a commit a push already checked, and Scan reads the

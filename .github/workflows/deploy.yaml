@@ -58,7 +58,8 @@ permissions:
 jobs:
   plan:
     name: Plan
-    runs-on: ubuntu-26.04-arm
+    runs-on: ${{ fromJSON(github.event.repository.private && vars.STUDIO_RUNNER == 'studio-vm' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && '["self-hosted","linux","studio-vm"]' || (vars.STUDIO_RUNNER == 'ubuntu-latest' && '"ubuntu-latest"' || '"ubuntu-26.04-arm"')) }}
+    timeout-minutes: 8
     permissions:
       contents: read
     outputs:
@@ -93,7 +94,8 @@ jobs:
   check:
     name: Check
     if: github.event_name != 'schedule'
-    runs-on: ubuntu-26.04-arm
+    runs-on: ${{ fromJSON(github.event.repository.private && vars.STUDIO_RUNNER == 'studio-vm' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && '["self-hosted","linux","studio-vm"]' || (vars.STUDIO_RUNNER == 'ubuntu-latest' && '"ubuntu-latest"' || '"ubuntu-26.04-arm"')) }}
+    timeout-minutes: 30
     permissions:
       contents: read
     steps:
@@ -116,12 +118,13 @@ jobs:
           summary: false
           report: check
 
-  # invariant: the images are linux/arm64 (the node is Apple silicon), built natively.
+  # invariant: the images are linux/arm64 (the node is Apple silicon), native on Arm and emulated on x64.
   build:
     name: Build · ${{ matrix.build.tag }}
     needs: plan
     if: needs.plan.outputs.builds != '[]'
-    runs-on: ubuntu-26.04-arm
+    runs-on: ${{ fromJSON(github.event.repository.private && vars.STUDIO_RUNNER == 'studio-vm' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && '["self-hosted","linux","studio-vm"]' || (vars.STUDIO_RUNNER == 'ubuntu-latest' && '"ubuntu-latest"' || '"ubuntu-26.04-arm"')) }}
+    timeout-minutes: 30
     # invariant: id-token is how every connection is made (Infisical, Tailscale, the cluster); a
     # reusable workflow can only narrow what its caller grants, so the calling job grants it too.
     permissions:
@@ -163,7 +166,8 @@ jobs:
   scan:
     name: Scan · ${{ matrix.build.tag }}
     needs: [plan, build]
-    runs-on: ubuntu-26.04-arm
+    runs-on: ${{ fromJSON(github.event.repository.private && vars.STUDIO_RUNNER == 'studio-vm' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && '["self-hosted","linux","studio-vm"]' || (vars.STUDIO_RUNNER == 'ubuntu-latest' && '"ubuntu-latest"' || '"ubuntu-26.04-arm"')) }}
+    timeout-minutes: 15
     permissions:
       contents: read
       id-token: write # Federate this job without a long-lived credential.
@@ -214,7 +218,8 @@ jobs:
     # branch policy at all; each environment of a manifest is created first (wire-a-repository).
     environment:
       name: ${{ matrix.target.env }}
-    runs-on: ubuntu-26.04-arm
+    runs-on: ${{ fromJSON(github.event.repository.private && vars.STUDIO_RUNNER == 'studio-vm' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && '["self-hosted","linux","studio-vm"]' || (vars.STUDIO_RUNNER == 'ubuntu-latest' && '"ubuntu-latest"' || '"ubuntu-26.04-arm"')) }}
+    timeout-minutes: 25
     permissions:
       contents: read
       id-token: write # Federate this job without a long-lived credential.
@@ -260,7 +265,8 @@ jobs:
     # invariant: the implicit success() reads every ancestor, so a schedule's skipped Check
     # would skip Verify too, and with it the probes and the moved tags.
     if: ${{ !cancelled() && needs.deploy.result == 'success' }}
-    runs-on: ubuntu-26.04-arm
+    runs-on: ${{ fromJSON(github.event.repository.private && vars.STUDIO_RUNNER == 'studio-vm' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && '["self-hosted","linux","studio-vm"]' || (vars.STUDIO_RUNNER == 'ubuntu-latest' && '"ubuntu-latest"' || '"ubuntu-26.04-arm"')) }}
+    timeout-minutes: 12
     permissions:
       contents: read
       id-token: write # Federate this job without a long-lived credential.
@@ -294,7 +300,8 @@ jobs:
     name: Summary
     needs: [plan, check, build, scan, deploy, verify]
     if: always()
-    runs-on: ubuntu-26.04-arm
+    runs-on: ${{ fromJSON(github.event.repository.private && vars.STUDIO_RUNNER == 'studio-vm' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && '["self-hosted","linux","studio-vm"]' || (vars.STUDIO_RUNNER == 'ubuntu-latest' && '"ubuntu-latest"' || '"ubuntu-26.04-arm"')) }}
+    timeout-minutes: 5
     permissions:
       contents: read
     steps:
