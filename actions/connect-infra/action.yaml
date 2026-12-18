@@ -45,8 +45,11 @@ inputs:
     description: "true when the calling job declares a GitHub environment: it joins the tailnet only, with the environment credential, and reads no registry account"
     default: "false"
   # invariant: the credential trusts any environment, including one created on
-  # a branch. Restrict it to tag:ci-deploy. Only the API on 6443 is needed
-  # because Build hands the chart and digest to Deploy as an artifact.
+  # a branch. Keep tag:ci until the environment credential can issue
+  # tag:ci-deploy alone. Build hands the chart and digest to Deploy.
+  tailscale-environment-tag:
+    description: Single tag for the environment credential
+    default: "tag:ci"
   tailscale-environment-client-id:
     description: Client ID of the Tailscale trust credential for GitHub environments (not a secret)
     default: "TV53vwCkzz11CNTRL-kQfm637zta11CNTRL"
@@ -89,7 +92,7 @@ runs:
     # key through a Tailscale trust credential (workload identity federation)
     # that trusts `repo:jterrazz@18480834/*:ref:refs/heads/main` for tag:ci, or, on a
     # `v*` tag, the release credential trusting `...:ref:refs/tags/v*`, or, in a GitHub
-    # environment, the environment credential for tag:ci-deploy (see `in-environment`). The client
+    # environment, the environment credential (see `in-environment`). The client
     # IDs and audiences are identifiers, not secrets. The calling job must grant
     # `id-token: write` (every deploying job already does).
     - name: Pick the Tailscale trust credential
@@ -102,6 +105,7 @@ runs:
         RELEASE_ID: ${{ inputs.tailscale-release-client-id }}
         RELEASE_AUDIENCE: ${{ inputs.tailscale-release-audience }}
         IN_ENVIRONMENT: ${{ inputs.in-environment }}
+        ENVIRONMENT_TAG: ${{ inputs.tailscale-environment-tag }}
         ENVIRONMENT_ID: ${{ inputs.tailscale-environment-client-id }}
         ENVIRONMENT_AUDIENCE: ${{ inputs.tailscale-environment-audience }}
       run: |
@@ -109,7 +113,10 @@ runs:
         if [ "$IN_ENVIRONMENT" = "true" ]; then
           echo "client-id=$ENVIRONMENT_ID" >> "$GITHUB_OUTPUT"
           echo "audience=$ENVIRONMENT_AUDIENCE" >> "$GITHUB_OUTPUT"
-          echo "tags=tag:ci-deploy" >> "$GITHUB_OUTPUT"
+          case "$ENVIRONMENT_TAG" in
+            tag:ci|tag:ci-deploy) echo "tags=$ENVIRONMENT_TAG" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::expected tag:ci or tag:ci-deploy for tailscale-environment-tag"; exit 1 ;;
+          esac
           exit 0
         fi
         echo "tags=tag:ci" >> "$GITHUB_OUTPUT"

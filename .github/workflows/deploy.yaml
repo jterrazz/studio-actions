@@ -3,6 +3,10 @@ name: Deploy
 on:
   workflow_call:
     inputs:
+      tailscale-environment-tag:
+        description: Tailscale tag requested only by the environment job
+        type: string
+        default: "tag:ci"
       restore-release:
         description: Rebuild only the current release from main, with the exact vX.Y.Z tag and commit separated by @
         type: string
@@ -234,6 +238,7 @@ jobs:
         uses: $/actions/connect-infra
         with:
           in-environment: "true"
+          tailscale-environment-tag: ${{ inputs.tailscale-environment-tag }}
 
       - name: Connect to the cluster
         uses: $/actions/connect-cluster
