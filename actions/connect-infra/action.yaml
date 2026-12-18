@@ -45,11 +45,11 @@ inputs:
     description: "true when the calling job declares a GitHub environment: it joins the tailnet only, with the environment credential, and reads no registry account"
     default: "false"
   # invariant: the credential trusts any environment, including one created on
-  # a branch. Keep tag:ci until the environment credential can issue
+  # a branch. Request both tags until the environment credential can issue
   # tag:ci-deploy alone. Build hands the chart and digest to Deploy.
   tailscale-environment-tag:
     description: Exact tag set for the environment credential
-    default: "tag:ci"
+    default: "tag:ci,tag:ci-deploy"
   tailscale-environment-client-id:
     description: Client ID of the Tailscale trust credential for GitHub environments (not a secret)
     default: "TV53vwCkzz11CNTRL-kQfm637zta11CNTRL"

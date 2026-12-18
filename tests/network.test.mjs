@@ -11,7 +11,7 @@ test('only environment jobs can opt into the deploy tag on main and releases', (
     const action = readFileSync('actions/connect-infra/action.yaml', 'utf8');
     const workflow = readFileSync('.github/workflows/deploy.yaml', 'utf8');
     for (const source of [workflow, action]) {
-        assert.equal(source.split('tailscale-environment-tag:')[1].match(/default: "([^"]+)"/)[1], 'tag:ci');
+        assert.equal(source.split('tailscale-environment-tag:')[1].match(/default: "([^"]+)"/)[1], 'tag:ci,tag:ci-deploy');
     }
     assert.ok(workflow.includes('tailscale-environment-tag: ${{ inputs.tailscale-environment-tag }}'));
     assert.ok(action.includes('ENVIRONMENT_TAG: ${{ inputs.tailscale-environment-tag }}'));
