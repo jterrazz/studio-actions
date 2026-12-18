@@ -26,7 +26,7 @@ run, or a branch's, is trusted by none of them, so it cannot deploy.
 
 The Deploy job declares a GitHub environment, which turns its token's subject
 into `repo:…:environment:<env>`. Tailscale trusts it through a third
-credential, `studio-ci-deploy-v2`. It grants Auth Keys Write for
+credential, `studio-ci-deploy`. It grants Auth Keys Write for
 `tag:ci-deploy` alone. The action rejects any other environment tag before
 joining the tailnet. Build and Verify keep their separate ref credentials.
 The environment's branch policy still limits a real deploy to `main` and
