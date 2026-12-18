@@ -44,22 +44,15 @@ inputs:
   in-environment:
     description: "true when the calling job declares a GitHub environment: it joins the tailnet only, with the environment credential, and reads no registry account"
     default: "false"
+  # invariant: the credential trusts any environment, including one created on
+  # a branch. Restrict it to tag:ci-deploy. Only the API on 6443 is needed
+  # because Build hands the chart and digest to Deploy as an artifact.
   tailscale-environment-client-id:
     description: Client ID of the Tailscale trust credential for GitHub environments (not a secret)
     default: "TV53vwCkzz11CNTRL-kQfm637zta11CNTRL"
   tailscale-environment-audience:
     description: Audience of the Tailscale trust credential for GitHub environments (not a secret)
     default: "api.tailscale.com/TV53vwCkzz11CNTRL-kQfm637zta11CNTRL"
-  # invariant: the environment credential trusts `...:environment:*`, any environment of any
-  # repository of the account on any branch (a job naming a missing environment creates it with
-  # no branch policy), so what it joins as is the gate: `tag:ci-deploy`, which the tailnet policy
-  # lets reach the node's API server (6443) and nothing else, and the only tag that credential may
-  # take. A Deploy job needs no more: connect-cluster reads /cacerts and talks to the API server on
-  # 6443, and deploy-app reads its chart and digest from the stage artifact, never the registry.
-  # The registry and the tailnet-only routes on 443 stay `tag:ci`'s, the main and v* credentials'.
-  tailscale-environment-tag:
-    description: The tailnet tag a job in a GitHub environment joins as
-    default: "tag:ci-deploy"
 
 runs:
   using: composite
@@ -111,15 +104,16 @@ runs:
         IN_ENVIRONMENT: ${{ inputs.in-environment }}
         ENVIRONMENT_ID: ${{ inputs.tailscale-environment-client-id }}
         ENVIRONMENT_AUDIENCE: ${{ inputs.tailscale-environment-audience }}
-        ENVIRONMENT_TAG: ${{ inputs.tailscale-environment-tag }}
       run: |
         set -euo pipefail
-        echo "tags=tag:ci" >> "$GITHUB_OUTPUT"
         if [ "$IN_ENVIRONMENT" = "true" ]; then
           echo "client-id=$ENVIRONMENT_ID" >> "$GITHUB_OUTPUT"
           echo "audience=$ENVIRONMENT_AUDIENCE" >> "$GITHUB_OUTPUT"
-          echo "tags=$ENVIRONMENT_TAG" >> "$GITHUB_OUTPUT"
-        elif [[ "$REF" == refs/tags/v* ]]; then
+          echo "tags=tag:ci-deploy" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        echo "tags=tag:ci" >> "$GITHUB_OUTPUT"
+        if [[ "$REF" == refs/tags/v* ]]; then
           if [ -z "$RELEASE_ID" ] || [ -z "$RELEASE_AUDIENCE" ]; then
             echo "::error::no Tailscale trust credential for v* tags: set tailscale-release-client-id and tailscale-release-audience"
             exit 1

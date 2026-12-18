@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # invariant: a deployment is verified when every Deployment in its namespace is rolled out and
-# every route answers as its `studio.jterrazz.com/smoke-*` annotations say (path, expected codes,
+# every public route answers as its `studio.jterrazz.com/smoke-*` annotations say (path, expected codes,
 # Location, method; `smoke-probe: "false"` opts a route out; a route that states nothing is asked
 # GET / and expects 200), the contract studio-infrastructure's platform suite reads too. A
 # namespace whose Deployment no longer runs DIGEST was deployed again since: it fails Verify before
@@ -28,24 +28,15 @@ jq -e --arg image "$expected" -f "$(dirname "$0")/ready.jq" <<< "$snapshot" >/de
   exit 1
 }
 
-# outside: a private host's public CNAME points into the tailnet's *.ts.net zone, which only
-# tailscaled answers and the runner's resolver often never chases; it is resolved here, as
-# connect-infra resolves the registry.
-resolve_args() {
-  local target ip
-  target=$(dig +short CNAME "$1" @1.1.1.1 | tail -1 | sed 's/\.$//')
-  if [[ "$target" == *.ts.net ]]; then
-    ip=$(tailscale ip -4 "$target" 2>/dev/null | head -1)
-    [ -n "$ip" ] && echo "--resolve $1:443:$ip"
-  fi
-}
-
 failed=0
 routes=$(kubectl get ingressroutes.traefik.io -n "$ns" -o json | jq -c '
   .items[] | (.metadata.annotations // {}) as $a
   | select(($a["studio.jterrazz.com/smoke-probe"] // "") | ascii_downcase != "false")
-  | [.spec.routes[]?.match // "" | scan("Host\\(`([^`]+)`\\)")[0]] | unique[] as $host
-  | {host: $host,
+  | .spec.entryPoints as $entries
+  | .spec.routes[]? as $rule
+  | [$rule.match // "" | scan("Host\\(`([^`]+)`\\)")[0]] | unique[] as $host
+  | {host: $host, public: ($entries == ["tunnel"]), service: $rule.services[0].name,
+     prefix: ([$rule.match | scan("^Host[(][^)]+[)] && PathPrefix[(]`([^`]+)`")[0]][0] // ""),
      path: (($a["studio.jterrazz.com/smoke-path"] // "/") | if startswith("/") then . else "/" + . end),
      expect: (($a["studio.jterrazz.com/smoke-expect"] // "200") | split(",") | map(tonumber)),
      location: ($a["studio.jterrazz.com/smoke-location"] // ""),
@@ -55,12 +46,21 @@ while read -r route; do
   host=$(jq -r .host <<< "$route") path=$(jq -r .path <<< "$route") method=$(jq -r .method <<< "$route")
   location=$(jq -r .location <<< "$route")
   url="https://$host$path"
-  read -r -a resolve <<< "$(resolve_args "$host")"
+  # invariant: ready.jq already checked every replica and image. Only the tunnel
+  # serves public URLs. A private route must match a kubelet readiness probe.
+  if jq -e '.public == false' <<< "$route" >/dev/null; then
+    if ! jq -e --argjson route "$route" -f "$(dirname "$0")/private-ready.jq" <<< "$snapshot" >/dev/null; then
+      echo "::error::No matching Kubernetes readiness probe for $url"
+      exit 1
+    fi
+    echo "Kubernetes readiness confirmed for $url"
+    continue
+  fi
   ok=false status=0 redirect=""
   # value: six tries over about a minute: a route's certificate or its endpoints can trail the
   # rollout by seconds.
   for _ in 1 2 3 4 5 6; do
-    answer=$(curl -s -o /dev/null -X "$method" --max-time 10 "${resolve[@]}" -w '%{http_code} %{redirect_url}' "$url") || answer="000 "
+    answer=$(curl -s -o /dev/null -X "$method" --max-time 10 -w '%{http_code} %{redirect_url}' "$url") || answer="000 "
     status=$((10#${answer%% *})) redirect=${answer#* }
     if jq -e --argjson s "$status" '.expect | index($s) != null' <<< "$route" >/dev/null \
       && { [ -z "$location" ] || [ "$redirect" = "$location" ]; }; then
