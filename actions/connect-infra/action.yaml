@@ -45,11 +45,11 @@ inputs:
     description: "true when the calling job declares a GitHub environment: it joins the tailnet only, with the environment credential, and reads no registry account"
     default: "false"
   # invariant: the credential trusts any environment, including one created on
-  # a branch. Keep tag:ci until the environment credential can issue
+  # a branch. Request both tags until the environment credential can issue
   # tag:ci-deploy alone. Build hands the chart and digest to Deploy.
   tailscale-environment-tag:
-    description: Single tag for the environment credential
-    default: "tag:ci"
+    description: Exact tag set for the environment credential
+    default: "tag:ci,tag:ci-deploy"
   tailscale-environment-client-id:
     description: Client ID of the Tailscale trust credential for GitHub environments (not a secret)
     default: "TV53vwCkzz11CNTRL-kQfm637zta11CNTRL"
@@ -114,8 +114,8 @@ runs:
           echo "client-id=$ENVIRONMENT_ID" >> "$GITHUB_OUTPUT"
           echo "audience=$ENVIRONMENT_AUDIENCE" >> "$GITHUB_OUTPUT"
           case "$ENVIRONMENT_TAG" in
-            tag:ci|tag:ci-deploy) echo "tags=$ENVIRONMENT_TAG" >> "$GITHUB_OUTPUT" ;;
-            *) echo "::error::expected tag:ci or tag:ci-deploy for tailscale-environment-tag"; exit 1 ;;
+            tag:ci|tag:ci-deploy|tag:ci,tag:ci-deploy) echo "tags=$ENVIRONMENT_TAG" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::unsupported tag set for tailscale-environment-tag"; exit 1 ;;
           esac
           exit 0
         fi

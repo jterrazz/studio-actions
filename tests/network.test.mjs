@@ -11,7 +11,7 @@ test('only environment jobs can opt into the deploy tag on main and releases', (
     const action = readFileSync('actions/connect-infra/action.yaml', 'utf8');
     const workflow = readFileSync('.github/workflows/deploy.yaml', 'utf8');
     for (const source of [workflow, action]) {
-        assert.equal(source.split('tailscale-environment-tag:')[1].match(/default: "([^"]+)"/)[1], 'tag:ci');
+        assert.equal(source.split('tailscale-environment-tag:')[1].match(/default: "([^"]+)"/)[1], 'tag:ci,tag:ci-deploy');
     }
     assert.ok(workflow.includes('tailscale-environment-tag: ${{ inputs.tailscale-environment-tag }}'));
     assert.ok(action.includes('ENVIRONMENT_TAG: ${{ inputs.tailscale-environment-tag }}'));
@@ -21,7 +21,10 @@ test('only environment jobs can opt into the deploy tag on main and releases', (
             ['true', 'tag:ci', 'tag:ci'],
             ['true', 'tag:ci-deploy', 'tag:ci-deploy'],
             ['false', 'tag:ci-deploy', 'tag:ci'],
-            ['true', 'tag:ci,tag:ci-deploy', null],
+            ['true', 'tag:ci,tag:ci-deploy', 'tag:ci,tag:ci-deploy'],
+            ['false', 'tag:ci,tag:ci-deploy', 'tag:ci'],
+            ['true', 'tag:ci,tag:other', null],
+            ['true', 'tag:ci\nextra=value', null],
         ]) {
             const GITHUB_OUTPUT = join(dir, REF.split('/').pop() + IN_ENVIRONMENT + ENVIRONMENT_TAG);
             const result = spawnSync('bash', ['-c', script], {

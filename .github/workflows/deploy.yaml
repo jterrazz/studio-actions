@@ -4,9 +4,9 @@ on:
   workflow_call:
     inputs:
       tailscale-environment-tag:
-        description: Tailscale tag requested only by the environment job
+        description: Exact Tailscale tag set requested only by the environment job
         type: string
-        default: "tag:ci"
+        default: "tag:ci,tag:ci-deploy"
       restore-release:
         description: Rebuild only the current release from main, with the exact vX.Y.Z tag and commit separated by @
         type: string
