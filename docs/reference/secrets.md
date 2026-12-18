@@ -9,7 +9,7 @@ accepts it; the calling job only grants
 | ------------- | ------------------------------------------------------------------------- | ------------------------------------------------------ |
 | Infisical     | The registry account, `REGISTRY_PUSH_USERNAME` and `REGISTRY_PUSH_PASSWORD`, read from project `studio-ci`, environment `prod`, path `/` | `connect-infra`, machine identity with OIDC auth       |
 | Infisical     | The Slack webhook, `ALERTS_WARNING_WEBHOOK_URL`, from the same project, environment and path | `notify-failure`, same OIDC identity |
-| Tailscale     | A node key tagged `tag:ci`, through a trust credential                   | `connect-infra`                                        |
+| Tailscale     | A node key tagged `tag:ci` (`tag:ci-deploy` in an environment), through a trust credential | `connect-infra`                                        |
 | The cluster   | The user `github:jterrazz/<repo>`, audience `studio-infrastructure`      | `connect-cluster`, an exec plugin minting fresh tokens |
 
 The operator reads `REGISTRY_PULL_USERNAME` and `REGISTRY_PULL_PASSWORD`
@@ -26,26 +26,31 @@ run, or a branch's, is trusted by none of them, so it cannot deploy.
 
 The Deploy job declares a GitHub environment, which turns its token's subject
 into `repo:…:environment:<env>`. Tailscale trusts it through a third
-credential, for every environment; the environment's branch policy is what
-limits it to `main` and `v*`. Infisical does not trust it, so that job holds
-no registry account: Build stages the chart and the digest for it. The
-cluster reads the token's `ref` and owner, not its subject, so it admits the
-job as before.
+credential, `studio-ci-deploy`. It must allow only `tag:ci-deploy`. The
+tailnet policy lets that tag reach the node's API server (6443) and nothing
+else, so a job in any environment, even one GitHub created on the fly
+without a branch policy, reaches no registry, no private route and no ssh.
+The environment's branch policy still limits a real deploy to `main` and
+`v*`. Infisical does not trust it, so that job holds no registry account:
+Build stages the chart and the digest for it. The cluster reads the token's
+`ref` and owner, not its subject, so it admits the job as before.
+
+The tailnet policy names the hosts `agent-mac`, `cluster-host` and `macbook`.
+Its deploy grant targets `tag:cluster` on TCP 6443. The policy tests deny
+TCP 22, 80, 443 and 9100 from `tag:ci-deploy`. The grant and tests live in
+`studio-infrastructure/src/kubernetes/policy/tailscale.json`.
+
+When rotating the credential, keep the old tag until every active caller
+pins the new workflow, older runs have drained and a production job has
+proved the API reachable and SSH and HTTPS blocked. Then remove `tag:ci`
+from `studio-ci-deploy`. Build and Verify use separate ref credentials for
+registry access.
 
 ## What the trust still leaves open
 
-Three things are wider than a deploy needs. Each closes outside this
+Two things are wider than a deploy needs. Each closes outside this
 repository, and the last step of each is a line here.
 
-- **The environment credential admits any environment.** Its subject is
-  `…:environment:*`: a job of any repository of the account, on any branch,
-  that names an environment with no branch policy (or a missing one, which
-  GitHub creates without one) joins the tailnet as `tag:ci`. A Deploy job
-  needs the API server alone. Closing it: a `tag:ci-deploy` in the tailnet
-  policy, allowed to reach port 6443 of the node and nothing else; the
-  environment credential allowed to take that tag only; then
-  `tailscale-environment-tag` in `actions/connect-infra` becomes
-  `tag:ci-deploy`.
 - **Every repository pushes with one registry account.** It may write any
   image and any chart. A chart is therefore taken for its content
   (`scripts/stage.sh`, its digest over every file against the pin), never

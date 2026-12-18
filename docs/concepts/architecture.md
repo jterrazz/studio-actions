@@ -114,8 +114,12 @@ Plan ─┬─ Check ───────────────────�
   one job per environment, inside the GitHub environment of that name: its
   branch policy decides which refs deploy, and the job's history is the
   environment's. It reads nothing from the registry, only what Build staged.
-- **Verify · \<env\>** waits for the rollout, then probes every route as its
-  `studio.jterrazz.com/smoke-*` annotations say. Only then does the alias
+- **Verify · \<env\>** waits for the rollout, then probes public URLs according to
+  their `studio.jterrazz.com/smoke-*` annotations. For a private route it reads
+  the Deployment through the Kubernetes API. All replicas must be ready and
+  the kubelet probe must cover the route's GET path after prefix removal.
+  This checks application readiness. The platform suite checks private TLS
+  and routing. Only then does the alias
   (`latest`, or the `v*` tag) move onto the digest, so an image that failed
   its scan, rollout or probes is never `latest`. Old tags are pruned last.
 - **Summary** renders the run's one answer, on success and on failure alike.

@@ -44,21 +44,15 @@ inputs:
   in-environment:
     description: "true when the calling job declares a GitHub environment: it joins the tailnet only, with the environment credential, and reads no registry account"
     default: "false"
+  # invariant: the credential trusts any environment, including one created on
+  # a branch. Restrict it to tag:ci-deploy. Only the API on 6443 is needed
+  # because Build hands the chart and digest to Deploy as an artifact.
   tailscale-environment-client-id:
     description: Client ID of the Tailscale trust credential for GitHub environments (not a secret)
     default: "TV53vwCkzz11CNTRL-kQfm637zta11CNTRL"
   tailscale-environment-audience:
     description: Audience of the Tailscale trust credential for GitHub environments (not a secret)
     default: "api.tailscale.com/TV53vwCkzz11CNTRL-kQfm637zta11CNTRL"
-  # hazard: the environment credential trusts `...:environment:*`, any environment of any
-  # repository of the account on any branch, and a job naming a missing environment creates it
-  # with no branch policy; with `tag:ci` such a job reaches everything CI reaches (the registry
-  # and every tailnet-only route on 443, the node's SSH). A Deploy job needs the API server alone
-  # (6443): once the tailnet policy holds a `tag:ci-deploy` limited to it, and this credential
-  # may only take that tag, this default becomes `tag:ci-deploy` (docs/reference/secrets.md).
-  tailscale-environment-tag:
-    description: The tailnet tag a job in a GitHub environment joins as
-    default: "tag:ci"
 
 runs:
   using: composite
@@ -95,7 +89,7 @@ runs:
     # key through a Tailscale trust credential (workload identity federation)
     # that trusts `repo:jterrazz@18480834/*:ref:refs/heads/main` for tag:ci, or, on a
     # `v*` tag, the release credential trusting `...:ref:refs/tags/v*`, or, in a GitHub
-    # environment, the environment credential (see `in-environment`). The client
+    # environment, the environment credential for tag:ci-deploy (see `in-environment`). The client
     # IDs and audiences are identifiers, not secrets. The calling job must grant
     # `id-token: write` (every deploying job already does).
     - name: Pick the Tailscale trust credential
@@ -110,15 +104,16 @@ runs:
         IN_ENVIRONMENT: ${{ inputs.in-environment }}
         ENVIRONMENT_ID: ${{ inputs.tailscale-environment-client-id }}
         ENVIRONMENT_AUDIENCE: ${{ inputs.tailscale-environment-audience }}
-        ENVIRONMENT_TAG: ${{ inputs.tailscale-environment-tag }}
       run: |
         set -euo pipefail
-        echo "tags=tag:ci" >> "$GITHUB_OUTPUT"
         if [ "$IN_ENVIRONMENT" = "true" ]; then
           echo "client-id=$ENVIRONMENT_ID" >> "$GITHUB_OUTPUT"
           echo "audience=$ENVIRONMENT_AUDIENCE" >> "$GITHUB_OUTPUT"
-          echo "tags=$ENVIRONMENT_TAG" >> "$GITHUB_OUTPUT"
-        elif [[ "$REF" == refs/tags/v* ]]; then
+          echo "tags=tag:ci-deploy" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        echo "tags=tag:ci" >> "$GITHUB_OUTPUT"
+        if [[ "$REF" == refs/tags/v* ]]; then
           if [ -z "$RELEASE_ID" ] || [ -z "$RELEASE_AUDIENCE" ]; then
             echo "::error::no Tailscale trust credential for v* tags: set tailscale-release-client-id and tailscale-release-audience"
             exit 1
