@@ -5,24 +5,39 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-test('an environment requests only the deploy tag on main and on releases', (t) => {
+test('only environment jobs can opt into the deploy tag on main and releases', (t) => {
     const dir = mkdtempSync(join(tmpdir(), 'credential-'));
     t.after(() => rmSync(dir, { recursive: true, force: true }));
     const action = readFileSync('actions/connect-infra/action.yaml', 'utf8');
+    const workflow = readFileSync('.github/workflows/deploy.yaml', 'utf8');
+    for (const source of [workflow, action]) {
+        assert.equal(source.split('tailscale-environment-tag:')[1].match(/default: "([^"]+)"/)[1], 'tag:ci');
+    }
+    assert.ok(workflow.includes('tailscale-environment-tag: ${{ inputs.tailscale-environment-tag }}'));
+    assert.ok(action.includes('ENVIRONMENT_TAG: ${{ inputs.tailscale-environment-tag }}'));
     const script = action.split('IN_ENVIRONMENT:')[1].split('run: |')[1].split('- name: Connect Tailscale')[0];
     for (const REF of ['refs/heads/main', 'refs/tags/v1']) {
-        for (const IN_ENVIRONMENT of ['true', 'false']) {
-            const GITHUB_OUTPUT = join(dir, REF.split('/').pop() + IN_ENVIRONMENT);
+        for (const [IN_ENVIRONMENT, ENVIRONMENT_TAG, expected] of [
+            ['true', 'tag:ci', 'tag:ci'],
+            ['true', 'tag:ci-deploy', 'tag:ci-deploy'],
+            ['false', 'tag:ci-deploy', 'tag:ci'],
+            ['true', 'tag:ci,tag:ci-deploy', null],
+        ]) {
+            const GITHUB_OUTPUT = join(dir, REF.split('/').pop() + IN_ENVIRONMENT + ENVIRONMENT_TAG);
             const result = spawnSync('bash', ['-c', script], {
                 encoding: 'utf8',
                 env: {
-                    REF, IN_ENVIRONMENT, GITHUB_OUTPUT,
+                    REF, IN_ENVIRONMENT, ENVIRONMENT_TAG, GITHUB_OUTPUT,
                     MAIN_ID: 'main', MAIN_AUDIENCE: 'main', RELEASE_ID: 'release', RELEASE_AUDIENCE: 'release',
                     ENVIRONMENT_ID: 'deploy', ENVIRONMENT_AUDIENCE: 'deploy',
                 },
             });
-            assert.equal(result.status, 0, result.stderr);
-            assert.deepEqual(readFileSync(GITHUB_OUTPUT, 'utf8').match(/^tags=.*$/gm), [IN_ENVIRONMENT === 'true' ? 'tags=tag:ci-deploy' : 'tags=tag:ci']);
+            assert.equal(result.status, expected === null ? 1 : 0, result.stderr);
+            const output = readFileSync(GITHUB_OUTPUT, 'utf8');
+            assert.deepEqual(output.match(/^tags=.*$/gm), expected === null ? null : ['tags=' + expected]);
+            const credential = IN_ENVIRONMENT === 'true' ? 'deploy' : REF.startsWith('refs/tags/') ? 'release' : 'main';
+            assert.ok(output.includes('client-id=' + credential + '\n'));
+            assert.ok(output.includes('audience=' + credential + '\n'));
         }
     }
 });
