@@ -157,6 +157,48 @@ workflows:
 [`renovate/apps.json`](../../renovate/apps.json) says what it moves and what
 it merges by itself.
 
+## Compiling a service or site
+
+Add these inputs to the Deploy call. The action supplies the Dockerfile and
+Bun 1.5.0. Keep one root lock (`bun.lock` or `package-lock.json`) and a
+`.dockerignore` excluding local environment files, dependencies, generated
+output and Git metadata. The frozen install runs in a Linux arm64 builder.
+
+```yaml
+with:
+    image-name: example
+    bun-entry: src/server.ts
+    bun-health: /ready
+    bun-bytecode: true
+```
+
+The service imports its dependencies directly. Use `@jterrazz/telemetry/register`
+before the app and wrap HTTP and database operations explicitly. The probe
+starts the exact digest on a read-only filesystem with no external network,
+credentials or capabilities. Serve the health path on port 3000 with a 2xx
+response. The deployment manifest must also enable a read-only root.
+A service requiring migrations, workers or generated native code can keep
+its own Dockerfile. The scanner recognizes a root Bun lock and explicit
+compile commands there.
+
+For Astro 7, set `bun-entry: astro`, `bun-bytecode: true` and
+`bun-health: /`. The build reads the project's Astro config, substitutes
+the fetch adapter and resolves the server entry from the build config.
+Prerendered pages, fonts, scripts and images become file imports in the
+executable. Exact public paths and both HTML layouts resolve before SSR.
+The adapter passes unmatched routes to Astro, including custom error pages.
+No launch-time extraction or writable `/tmp` is needed. A private content
+tree read through the filesystem, such as signed articles, can accompany
+the executable with `bun-content: content`. It keeps its relative path under
+`/app` and stays outside the public file index. Include only publishable data.
+
+Qualify dynamic image processing, site-specific build steps, redirects,
+cookies, CSP and SSR routes in the consuming project. Test the home page,
+a prerender, an asset and a missing route on the final image. A custom build
+can use the same adapter by copying the pinned `actions/build-image/bun`
+directory as `studio-bun` and running `node studio-bun/astro.mjs` before
+compiling the generated `studio-site.mjs`.
+
 ## Pinning the pipeline
 
 Use the full commit SHA of a green Self-test for every shared action and

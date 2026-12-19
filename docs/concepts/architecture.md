@@ -140,6 +140,10 @@ an anonymous TLS request must return the registry challenge (401).
 | `image-name`               | required                           | The app's name: its image, and the manifest's `identity.name`     |
 | `manifest`                 | `.infrastructure/manifest.yaml`    | The app's manifest; `telemetry/` beside it holds its dashboards and alert rules |
 | `dockerfile`               | `Dockerfile`                       | Built with the repository root as context                         |
+| `bun-entry` | empty | Source path or `astro` selects the shared Bun compiler and digest probe |
+| `bun-trim`, `bun-bytecode` | `true`, `false` | Independent compilation flags with ESM output |
+| `bun-health` | `/healthz` | Path the binary checks on loopback |
+| `bun-content` | empty | Private read-only directory preserved beside the binary |
 | `timeout`                  | `5m`                               | Helm's wait, headroom for cert-manager on a first deploy          |
 | `mutation`                 | `false`                            | Mutation in Check, for an app whose push to `main` is its release |
 | `node-version`, `browsers` | `24`, `false`                      | Passed to Check                                                   |
@@ -206,6 +210,14 @@ that failed beside it (Build, beside a red Check) is named too.
 pin the format.
 
 ### The scan
+
+For a [compiled image](../guides/wire-a-repository.md#compiling-a-service-or-site),
+Scan checks out the same commit, scans the root lock including development
+dependencies and appends its results to the scan of the immutable image.
+A missing or ambiguous lock, an unreadable graph or an omitted name and
+version stops the run. The same exceptions and severity gate cover both.
+Trivy converts that combined report to CycloneDX. Cosign binds the inventory
+hash to the same digest, provenance, repository, commit and run as before.
 
 A **critical** vulnerability **with a published fix** blocks the deploy; a
 critical with no fix and everything rated high

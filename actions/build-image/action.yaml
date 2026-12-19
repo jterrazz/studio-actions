@@ -20,6 +20,21 @@ inputs:
   dockerfile:
     description: Path to Dockerfile
     default: "Dockerfile"
+  bun-entry:
+    description: Relative service source or astro for a compiled Astro site
+    default: ""
+  bun-trim:
+    description: Trim the unused runtime in a Bun build
+    default: "true"
+  bun-bytecode:
+    description: Precompile ESM bytecode in a Bun build
+    default: "false"
+  bun-health:
+    description: Local path that answers with a 2xx in the compiled image
+    default: "/healthz"
+  bun-content:
+    description: Optional private content directory to preserve on the read-only filesystem
+    default: ""
   report:
     description: Name of the artifact the build report is uploaded as (empty uploads none)
     default: ""
@@ -63,6 +78,19 @@ runs:
       with:
         driver-opts: network=host
 
+    # invariant: take the compiler and adapter from this workflow's pinned revision.
+    - name: Select build recipe
+      id: recipe
+      shell: bash
+      env:
+        ENTRY: ${{ inputs.bun-entry }}
+        DOCKERFILE: ${{ inputs.dockerfile }}
+        HEALTH: ${{ inputs.bun-health }}
+        CONTENT: ${{ inputs.bun-content }}
+        TRIM: ${{ inputs.bun-trim }}
+        BYTECODE: ${{ inputs.bun-bytecode }}
+      run: bash "$GITHUB_ACTION_PATH/../../scripts/build-recipe.sh"
+
     # value: GitHub's cache holds the layers, every stage's (mode=max), one scope per image: most
     # pushes keep the lockfile, so the two `npm ci` layers, about 75 of a build's 115 seconds,
     # hit. A Dockerfile here fetches nothing beyond its base and its lockfile, so a cached layer is
@@ -78,7 +106,9 @@ runs:
       uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
       with:
         context: ${{ inputs.context }}
-        file: ${{ inputs.dockerfile }}
+        file: ${{ steps.recipe.outputs.file }}
+        build-contexts: ${{ steps.recipe.outputs.contexts }}
+        build-args: ${{ steps.recipe.outputs.args }}
         push: true
         provenance: mode=min
         platforms: linux/arm64
@@ -89,6 +119,13 @@ runs:
           org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           org.opencontainers.image.revision=${{ inputs.sha }}
           org.opencontainers.image.created=${{ steps.tag.outputs.created }}
+
+    - name: Probe compiled image
+      if: inputs.bun-entry != ''
+      shell: bash
+      env:
+        IMAGE: ${{ inputs.registry }}/${{ inputs.image-name }}@${{ steps.push.outputs.digest }}
+      run: bash "$GITHUB_ACTION_PATH/../../scripts/probe-image.sh" "$IMAGE"
 
     - name: Bind BuildKit provenance to the pushed digest
       shell: bash
@@ -116,7 +153,7 @@ runs:
         DIGEST: ${{ steps.push.outputs.digest }}
         ALIAS: ${{ inputs.alias }}
         SHA: ${{ inputs.sha }}
-        DOCKERFILE: ${{ inputs.dockerfile }}
+        DOCKERFILE: ${{ steps.recipe.outputs.file }}
       run: |
         set -euo pipefail
         # invariant: the size is the arm64 image's compressed layers, what a node pulls.

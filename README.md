@@ -32,6 +32,9 @@ jobs:
 That installs, then runs `make build`, `make lint` and `make test` (and
 `make mutation` over the change) on every push and pull request.
 
+For a compiled service or Astro site, [select the Bun build](docs/guides/wire-a-repository.md#compiling-a-service-or-site).
+The release inventory includes the lockfile and the image.
+
 ## Working on it
 
 `make lint` checks the manual, the comments and the names; `make test` runs

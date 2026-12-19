@@ -15,7 +15,9 @@ sbom="$dir/sbom.cdx.json"
 provenance="$dir/provenance.json"
 if [[ $mode == sign ]]; then
   phase="generate the CycloneDX inventory"
-  "$RUNNER_TEMP/trivy" image --quiet --platform linux/arm64 --format cyclonedx --output "$sbom" "$image"
+  # invariant: inventory exactly what passed the gate, including compiled dependencies.
+  jq -e --arg image "$image" '.ArtifactName == $image' "$RUNNER_TEMP/trivy.json" >/dev/null
+  "$RUNNER_TEMP/trivy" convert --quiet --format cyclonedx --output "$sbom" "$RUNNER_TEMP/trivy.json"
   phase="read BuildKit metadata from the staged image"
   cp "$RUNNER_TEMP/studio-stage/provenance.json" "$provenance"
 fi

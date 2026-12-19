@@ -335,3 +335,6 @@ jobs:
           echo "with the exception: $EXCEPTED, $EXCEPTED_FIXABLE fixable criticals"
           test "$EXCEPTED" = success && test "$EXCEPTED_FIXABLE" -eq 0
           jq -e '.exceptions == 1 and ([.findings[] | select(.id == "CVE-2019-10744")] | length) == 0' "$RUNNER_TEMP/studio-report/scan-excepted.json"
+
+      - name: Test compiled image
+        run: bash tests/compiled.sh

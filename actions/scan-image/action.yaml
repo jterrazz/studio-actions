@@ -5,6 +5,12 @@ inputs:
   image:
     description: The image to scan (registry/name@digest, registry/name:tag, or a local image)
     required: true
+  bun-entry:
+    description: The Bun build entry, requiring a lockfile from the same commit
+    default: ""
+  dockerfile:
+    description: Project Dockerfile for a custom build
+    default: Dockerfile
   tag:
     description: The tag the report is filed under (sha-<7>)
     default: ""
@@ -76,6 +82,8 @@ runs:
       env:
         IMAGE: ${{ inputs.image }}
         TAG: ${{ inputs.tag }}
+        ENTRY: ${{ inputs.bun-entry }}
+        DOCKERFILE: ${{ inputs.dockerfile }}
         IGNORE_FILE: ${{ inputs.ignore-file }}
         ENFORCE: ${{ inputs.enforce }}
         SUMMARY: ${{ inputs.summary }}
@@ -99,8 +107,7 @@ runs:
 
         # hazard: a scanner that cannot run (registry, database) is an outage, not a finding: it
         # fails the run only once the gate is enforced.
-        if ! "$RUNNER_TEMP/trivy" image --quiet "${ignore[@]}" --severity CRITICAL,HIGH --format json \
-          --output "$RUNNER_TEMP/trivy.json" "$IMAGE"; then
+        if ! bash "$GITHUB_ACTION_PATH/../../scripts/scan.sh" "$IMAGE" "${ignore[@]}"; then
           jq -n --arg tag "$TAG" --arg image "$IMAGE" --argjson enforced "$ENFORCE" \
             '{tag: $tag, image: $image, outcome: "error", enforced: $enforced, critical: 0, high: 0, fixableCritical: 0, exceptions: 0, findings: []}' > "$report"
           if [ "$ENFORCE" = "true" ]; then echo "::error::Trivy could not scan $IMAGE"; exit 1; fi
@@ -157,14 +164,14 @@ runs:
         if-no-files-found: ignore
 
     - name: Sign release evidence
-      if: inputs.evidence != ''
+      if: inputs.evidence != '' && steps.scan.outputs.fixable-critical != ''
       shell: bash
       env:
         IMAGE: ${{ inputs.image }}
       run: bash "$GITHUB_ACTION_PATH/../../scripts/evidence.sh" sign "$IMAGE" "$RUNNER_TEMP/studio-proof"
 
     - name: Retain the signed evidence
-      if: inputs.evidence != ''
+      if: inputs.evidence != '' && steps.scan.outputs.fixable-critical != ''
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: ${{ inputs.evidence }}
