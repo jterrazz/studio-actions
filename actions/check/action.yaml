@@ -1,5 +1,5 @@
 name: Check
-description: Install, then make build, lint and test (and mutation), with hadolint over the Dockerfile and the app's manifest rendered by its chart, recorded as a checks table
+description: Install, then make build, lint and test (and mutation), with hadolint over the Dockerfile and the app's manifest rendered by its chart, recorded in a report
 
 inputs:
   working-directory:
@@ -30,7 +30,7 @@ inputs:
     description: A stand-in for studio-infrastructure's policy/applications.yaml, whose routes each routed host is checked against, relative to the workspace (the self-test's fixtures alone; empty reads its main)
     default: ""
   summary:
-    description: Write the checks table to the job's summary ("false" when a Summary job renders it)
+    description: Write counts to the job summary
     default: "true"
   report:
     description: Name of the artifact the checks report is uploaded as (empty uploads none)

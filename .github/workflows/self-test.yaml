@@ -68,12 +68,10 @@ jobs:
           curl -fsSL "https://github.com/zizmorcore/zizmor/releases/download/v1.33.1/$archive" -o "$RUNNER_TEMP/$archive"
           echo "aa487c792a7cbbe86e4f8dccd3b66de33b3b51813c090aaa0842d7ea08a3fc35  $RUNNER_TEMP/$archive" | sha256sum --check --quiet
           tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" zizmor
-          "$RUNNER_TEMP/zizmor" --offline --pedantic --format github .github/workflows actions
-          "$RUNNER_TEMP/actionlint" .github/workflows/*.yaml
-          shellcheck -x -P SCRIPTDIR scripts/*.sh tests/*.sh
+          PATH="$RUNNER_TEMP:$PATH" make check-scripts
 
       - name: Test the scripts
-        run: node --test tests/*.test.mjs
+        run: make test
 
       - name: Plan a fixture manifest
         id: plan
@@ -186,10 +184,14 @@ jobs:
         run: |
           set -euo pipefail
           gh api "repos/$REPOSITORY/actions/runs/$RUN/jobs?filter=latest&per_page=100" \
-            --jq '[.jobs[] | select(.name | startswith("Deploy · dry run / ")) | {name: (.name | sub("^Deploy · dry run / "; "")), conclusion}]' > "$RUNNER_TEMP/jobs.json"
+            --jq '[.jobs[] | select(.name | startswith("Deploy · dry run / ")) | {name: (.name | sub("^Deploy · dry run / "; "")), conclusion, run_attempt}]' > "$RUNNER_TEMP/jobs.json"
           jq . "$RUNNER_TEMP/jobs.json"
           jq -e 'map(select(.conclusion == "success") | .name) | sort == ["Check","Plan","Summary"]' "$RUNNER_TEMP/jobs.json"
           jq -e 'map(select(.conclusion == "skipped") | .name | split(" ")[0]) | sort == ["Build","Deploy","Scan","Verify"]' "$RUNNER_TEMP/jobs.json"
+
+          attempt=$(jq -er '.[] | select(.name == "Check") | .run_attempt' "$RUNNER_TEMP/jobs.json")
+          gh api "repos/$REPOSITORY/actions/runs/$RUN/artifacts?per_page=100" |
+            jq -e --arg report "check-deploy-$attempt" '[.artifacts[] | select(.name == $report and .expired == false)] | length == 1'
 
   check-passing:
     name: Check · passing fixture
@@ -222,7 +224,7 @@ jobs:
           set -euo pipefail
           file="$RUNNER_TEMP/Dockerfile"
           printf '%s\n' 'FROM alpine:3.22' 'RUN apk add --no-cache curl' > "$file"
-          if GATE_NOTE_FILE="$RUNNER_TEMP/note" bash scripts/hadolint.sh "$file" > "$RUNNER_TEMP/lint"; then exit 1; fi
+          if bash scripts/hadolint.sh "$file" > "$RUNNER_TEMP/lint"; then exit 1; fi
           grep -q DL3018 "$RUNNER_TEMP/lint"
 
   check-failing:
@@ -252,7 +254,7 @@ jobs:
           report="$RUNNER_TEMP/studio-check/check.json"
           jq . "$report"
           jq -e '[.gates[] | [.name, .outcome]] == [["Install","off"],["Build","success"],["Lint","failure"],["Test","not run"],["Mutation","not run"]]' "$report"
-          jq -e '.gates[] | select(.name == "Lint") | .note == "types, lint"' "$report"
+          jq -e '.gates[] | select(.name == "Lint") | .outcome == "failure" and (has("note") | not)' "$report"
 
   # invariant: the failing fixture must fail: its job stays green through continue-on-error, so
   # this job reads the outcome its Check step really had.

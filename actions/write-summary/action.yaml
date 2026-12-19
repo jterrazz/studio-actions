@@ -5,9 +5,6 @@ inputs:
   needs:
     description: The calling job's `needs` context, as JSON (each job's result)
     required: true
-  image-name:
-    description: Image name, for a run that planned nothing
-    default: ""
 
 runs:
   using: composite
@@ -30,11 +27,7 @@ runs:
       env:
         REPORT_DIR: ${{ runner.temp }}/studio-report
         NEEDS: ${{ inputs.needs }}
-        IMAGE: ${{ inputs.image-name }}
         EVENT: ${{ github.event_name }}
-        SHA: ${{ github.sha }}
-        ACTOR: ${{ github.triggering_actor }}
-        COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
       run: |
         mkdir -p "$REPORT_DIR"
         node "$GITHUB_ACTION_PATH/../../scripts/summary.mjs"

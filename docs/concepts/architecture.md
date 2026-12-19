@@ -15,7 +15,7 @@ same name in every repository.
 | ------- | -------------- | ------------------------------------------------ | ------------------------------------- |
 | Check   | `check.yaml`   | a pull request; a push to `main` for a library   | `check.yaml`                          |
 | Deploy  | `deploy.yaml`  | a push to `main`, a `v*` tag, the weekly rebuild | `deploy.yaml`                  |
-| Publish | `publish.yaml` | a GitHub Release (npm) or a `v*` tag (Go)        | `publish-npm.yaml`, `publish-go.yaml` |
+| Publish | `publish.yaml` | a GitHub Release (npm) | `publish-npm.yaml` |
 | Watch   | `watch.yaml`   | a schedule                                       | none: a probe is the repository's own |
 
 A Docker app has no Check on a push to `main`: its push is its release, and
@@ -34,9 +34,8 @@ caller's side ([wiring a repository](../guides/wire-a-repository.md)).
 Each option is an input, decided inside the action, so the job lists only
 what ran: no skipped Playwright or mutation steps. Each pass is recorded
 with its outcome and duration, and a pass the toolchain proved from its
-cache ("nothing ran") is recorded as cached. Those records become the checks
-table, written to the job's summary in a Check run and handed to the Summary
-job in a Deploy run.
+cache ("nothing ran") is recorded as cached. Check publishes the totals and hands the
+report to Summary on a Deploy run.
 
 | Input             | Default      | Effect                                                                                    |
 | ----------------- | ------------ | ----------------------------------------------------------------------------------------- |
@@ -56,13 +55,10 @@ twice; any other project installs from its lockfile (`npm ci`,
 `bun install --frozen-lockfile`). npm's audit and funding notes are silenced
 for the whole job: the image scan and Renovate's security lane own that.
 
-What a red check shows:
+The toolchain annotates findings at the affected file and line.
+Dropping setup-node's problem matchers avoids a second annotation.
 
-- **Annotations** are the toolchain's own: `@jterrazz/typescript` 12.2 and
-  later writes an `::error` on each finding's file and line, so setup-node's
-  problem matchers are dropped and no finding is annotated twice.
-- **The checks table** names what failed inside a pass: the toolchain's
-  failed passes (`Lint ✗ failed · types`), or Vitest's count of failed tests.
+### Mutation coverage
 
 **Mutation** measures the lines a push or a pull request changed, since the
 commit the event started from, which is why the caller checks the whole
@@ -199,23 +195,16 @@ keeps a folder an older contract read (`application.yaml`, `dashboards/`,
 Each expected gate needs one record. Only Install and Mutation can be
 disabled for their documented reasons. A cached pass still needs a record.
 Check fails on incomplete evidence. Deploy needs its artifact ID unless
-a schedule skipped Check. Summary reads that exact artifact separately
+a schedule skipped Check. A unique name per Deploy attempt prevents a
+standalone Check from hiding it. Summary reads that exact artifact separately
 from other reports and rejects duplicates before judging delivery.
 The required Self-test verdict also checks which jobs ran on a dry Deploy
 and whether the change called for a scan.
 
-Every job writes its facts as a JSON report artifact (`plan`, `check`,
-`build-<7>`, `scan-<7>`, `deploy-<env>`, `verify-<env>`), and Summary renders
-them with the job results into the run's Markdown summary: a title (deployed
-where, or blocked at which stage), the commit line, one row per environment
-(image, digest, URL, state, the untouched ones too), the checks table, the
-image (size against the one it replaces, base, findings, exceptions) and the
-Trivy report, folded. When a `release` environment stayed behind, it says
-which tag ships the commit. A failure names the stage that blocked and what
-to do: the fixable CVEs for a scan, the failed passes for a check; a stage
-that failed beside it (Build, beside a red Check) is named too.
-[`scripts/summary.mjs`](../../scripts/summary.mjs) is the renderer; its tests
-pin the format.
+[Summary](../../scripts/summary.mjs) reports the number of verified targets
+or an empty plan. An incomplete delivery fails. Read the corresponding
+job and its JSON artifact for the details. Preserve `plan`, `check-deploy-<attempt>`,
+`build-<7>`, `scan-<7>`, `deploy-<env>` and `verify-<env>` for replay.
 
 ### The scan
 
@@ -249,17 +238,11 @@ trusts one workflow file per package, by name, so a caller's file keeps the
 name its trusted publisher names. The publish step is bounded at 4 minutes:
 when the registry degrades, a publish hangs instead of failing.
 
-`publish-go.yaml` checks with Go set up, then cross-compiles `binary-name`
-from `build-path` for each `targets` pair into `$RUNNER_TEMP/dist`, stamps
-`ldflags` (its `{tag}` becomes the release tag), writes a `checksums.txt` of
-the binaries, and uploads them all to a GitHub Release. `go-version-file`
-(`go.mod`) replaces `go-version` when set.
-
 ## The actions
 
 | Action                                                           | Does                                                                                |
 | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| [`check`](../../actions/check)                                   | The whole check, recorded as a checks table                                         |
+| [`check`](../../actions/check)                                   | The whole check, recorded as a report                                         |
 | [`render-manifest`](../../actions/render-manifest)               | Renders an app's manifest with the pinned chart, for a repository whose check is its own |
 | [`plan-deploy`](../../actions/plan-deploy)                       | Resolves the builds and deployments of a Deploy run                                 |
 | [`notify-failure`](../../actions/notify-failure) | Reads the warning webhook over OIDC and links a failed main run directly in Slack |

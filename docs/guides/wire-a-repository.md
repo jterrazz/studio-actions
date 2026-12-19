@@ -69,9 +69,7 @@ jobs:
 
 npm's trusted publisher, configured once on npmjs.com by the package's
 owner, names this file: renaming it stops publishing until the trusted
-publisher names the new one. A Go
-tool's Publish runs on `push: { tags: ['v*'] }` with `contents: write` and
-calls `publish-go.yaml` with `binary-name` and `build-path`.
+publisher names the new one.
 
 ## A Docker app deployed to the cluster
 

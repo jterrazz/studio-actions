@@ -15,7 +15,7 @@ rules the layout holds to, and what has to move in step.
 | The order and the jobs of a Deploy               | `.github/workflows/deploy.yaml`                                  |
 | One step of a Deploy                             | its action: `build-image`, `scan-image`, `deploy-app`, `verify-app`, `prune-images` |
 | The summary a Deploy ends on                     | `scripts/summary.mjs`                                                   |
-| `npm publish`, or the Go cross-compile           | `.github/workflows/publish-npm.yaml`, `publish-go.yaml`                 |
+| `npm publish`           | `.github/workflows/publish-npm.yaml`                 |
 | How CI reaches the infrastructure                | `actions/connect-infra`, `actions/connect-cluster`                      |
 | What a page tells a reader                       | `docs/`, then the routing tables of `CLAUDE.md` and `skills/studio-workflows/SKILL.md` |
 
@@ -48,8 +48,8 @@ rules the layout holds to, and what has to move in step.
 - `CLAUDE.md`'s routing table, `skills/studio-workflows/SKILL.md`'s and
   `docs/README.md`'s map name the same pages; a page renamed in one is
   renamed in the other two.
-- The summary's format is pinned by `tests/summary.test.mjs`; a change to the
-  renderer changes those assertions on purpose.
+- Test receipt changes against incomplete and duplicate reports in
+  `tests/summary.test.mjs` and against mismatched digests in `tests/delivery.test.mjs`.
 - `chart.lock` names a version and its digest, a line of
   `studio-infrastructure`'s `charts/manifest.digests`; one moves with the
   other. Run `make pin-chart VERSION=<version>` after the infrastructure

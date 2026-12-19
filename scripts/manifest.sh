@@ -17,23 +17,22 @@ annotated=$(realpath --relative-to="${GITHUB_WORKSPACE:-.}" "$manifest" 2>/dev/n
 
 fail() {
   echo "::error file=$annotated::$1"
-  if [ -n "${GATE_NOTE_FILE:-}" ]; then echo "${2:-$1}" > "$GATE_NOTE_FILE"; fi
   exit 1
 }
 
-[ -f "$manifest" ] || fail "no manifest at $manifest" "no manifest"
+[ -f "$manifest" ] || fail "no manifest at $manifest"
 version=$(yq '.apiVersion' "$manifest") kind=$(yq '.kind' "$manifest") name=$(yq '.identity.name' "$manifest")
 if [ "$version" != "studio.jterrazz.com/v2" ] || [ "$kind" != "Application" ]; then
-  fail "the deploy contract is \`apiVersion: studio.jterrazz.com/v2\`, \`kind: Application\`; this file states $version, $kind" "not a v2 Application"
+  fail "the deploy contract is \`apiVersion: studio.jterrazz.com/v2\`, \`kind: Application\`; this file states $version, $kind"
 fi
 if [ -n "$app" ] && [ "$name" != "$app" ]; then
-  fail "identity.name ($name) differs from the name it deploys as ($app): the namespace, the secrets folder and the image share the app's one name" "identity.name"
+  fail "identity.name ($name) differs from the name it deploys as ($app): the namespace, the secrets folder and the image share the app's one name"
 fi
 # hazard: the folders an older contract read; a dashboard or a rule left there would stop being
 # provisioned without a word. `observability/` is telemetry/'s former name, with no alias.
 for stale in application.yaml dashboards alerts observability; do
   if [ -e "$unit/$stale" ]; then
-    fail "$unit/$stale is not read any more: the contract is manifest.yaml, telemetry/dashboards and telemetry/alerts" "$stale left behind"
+    fail "$unit/$stale is not read any more: the contract is manifest.yaml, telemetry/dashboards and telemetry/alerts"
   fi
 done
 # invariant: `context`, `defaults` and `global` belong to the deployer (context.sh), the chart and
@@ -41,21 +40,21 @@ done
 # a registry) the cluster's ownership policy refuses at install.
 for key in context defaults global; do
   if [ "$(yq "has(\"$key\")" "$manifest")" = "true" ]; then
-    fail "\`$key\` is not the manifest's to write: the deployer and the chart hold it" "$key written"
+    fail "\`$key\` is not the manifest's to write: the deployer and the chart hold it"
   fi
 done
 
 # shellcheck source=SCRIPTDIR/chart.sh
 source "$here/chart.sh"
 # shellcheck source=SCRIPTDIR/helm.sh
-source "$here/helm.sh" || fail "helm could not be installed" "helm"
+source "$here/helm.sh" || fail "helm could not be installed"
 chart=$(chart_fetch "$RUNNER_TEMP/studio-chart") || exit 1
 
 names="$chart/files/names.yaml"
 registry=$(yq -er '.registry.host' "$names")
 pattern=$(yq -er '.application.namespace' "$names")
 environments=$(yq -r '.environments // {} | keys | .[]' "$manifest")
-[ -n "$environments" ] || fail "a manifest declares environments" "no environment"
+[ -n "$environments" ] || fail "a manifest declares environments"
 
 failed=()
 for environment in $environments; do
@@ -90,10 +89,10 @@ if [ "${#failed[@]}" -eq 0 ]; then
   grants="$RUNNER_TEMP/studio-grants.yaml"
   if [ -n "${STUDIO_GRANTS:-}" ]; then
     case "$STUDIO_GRANTS" in /*) source_file="$STUDIO_GRANTS" ;; *) source_file="${GITHUB_WORKSPACE:-$PWD}/$STUDIO_GRANTS" ;; esac
-    cp "$source_file" "$grants" || fail "no grants file at $source_file" "grants"
+    cp "$source_file" "$grants" || fail "no grants file at $source_file"
   elif ! curl -fsSL --retry 3 -o "$grants" \
     "https://raw.githubusercontent.com/$CHART_REPOSITORY/main/src/kubernetes/policy/applications.yaml"; then
-    fail "the host grants could not be read from $CHART_REPOSITORY" "grants unread"
+    fail "the host grants could not be read from $CHART_REPOSITORY"
   fi
   for environment in $environments; do
     # shellcheck disable=SC2059
@@ -101,7 +100,7 @@ if [ "${#failed[@]}" -eq 0 ]; then
     routes="$RUNNER_TEMP/studio-render/$release.routes"
     yq -N -o=json -I=0 'select(.kind == "IngressRoute") | .spec' "$RUNNER_TEMP/studio-render/$release.yaml" |
       jq -r '.entryPoints[] as $listener | .routes[] | [$listener,(.match | split("`")[1])] | @tsv' > "$routes" ||
-      fail "unreadable routes" "grants"
+      fail "unreadable routes"
     while IFS=$'\t' read -r listener host; do
       if [ "$(HOST="$host" ENTRY="$listener" APP="$name" ENVIRONMENT="$environment" yq '.applications[strenv(APP)].routes[strenv(ENVIRONMENT)][strenv(ENTRY)] // [] | contains([strenv(HOST)])' "$grants")" != "true" ]; then
         failed+=("$environment")
@@ -113,7 +112,6 @@ fi
 
 if [ "${#failed[@]}" -gt 0 ]; then
   note=$(printf '%s, ' "${failed[@]}")
-  if [ -n "${GATE_NOTE_FILE:-}" ]; then echo "${note%, }" > "$GATE_NOTE_FILE"; fi
   echo "manifest: $name does not render in ${note%, } with chart $CHART_VERSION"
   exit 1
 fi

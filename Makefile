@@ -18,8 +18,10 @@ test:
 pin-chart: ## Pin the chart from its immutable source tag
 	@./scripts/pin-chart.sh "$(VERSION)"
 
-.PHONY: check
-check: lint test
+.PHONY: check check-scripts
+check: lint check-scripts test
+
+check-scripts:
 	zizmor --offline --pedantic --format github .github/workflows actions
 	actionlint .github/workflows/*.yaml
 	shellcheck -x -P SCRIPTDIR scripts/*.sh tests/*.sh

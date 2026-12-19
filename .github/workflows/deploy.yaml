@@ -139,7 +139,8 @@ jobs:
           # value: Plan rendered it, before this job started.
           manifest: ""
           summary: false
-          report: check
+          # hazard: a standalone Check or another attempt can hide a same-name receipt in the artifact list.
+          report: check-deploy-${{ github.run_attempt }}
 
   # invariant: the images are linux/arm64 (the node is Apple silicon), native on Arm and emulated on x64.
   build:
@@ -338,4 +339,3 @@ jobs:
         uses: $/actions/write-summary
         with:
           needs: ${{ toJSON(needs) }}
-          image-name: ${{ inputs.image-name }}
