@@ -68,12 +68,10 @@ jobs:
           curl -fsSL "https://github.com/zizmorcore/zizmor/releases/download/v1.33.1/$archive" -o "$RUNNER_TEMP/$archive"
           echo "aa487c792a7cbbe86e4f8dccd3b66de33b3b51813c090aaa0842d7ea08a3fc35  $RUNNER_TEMP/$archive" | sha256sum --check --quiet
           tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" zizmor
-          "$RUNNER_TEMP/zizmor" --offline --pedantic --format github .github/workflows actions
-          "$RUNNER_TEMP/actionlint" .github/workflows/*.yaml
-          shellcheck -x -P SCRIPTDIR scripts/*.sh tests/*.sh
+          PATH="$RUNNER_TEMP:$PATH" make check-scripts
 
       - name: Test the scripts
-        run: node --test tests/*.test.mjs
+        run: make test
 
       - name: Plan a fixture manifest
         id: plan

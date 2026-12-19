@@ -37,11 +37,9 @@ cover three decisions:
   tag), a tag with no release environment, a dispatch on a branch (nothing
   deploys) and on a default branch not named `main`, a shared
   app, and an environment naming neither `deploy` value.
-- **The summary**, over the reports in `tests/fixtures/reports/`: a deployed
-  run (title, commit line, environments, checks, image, release hint), a run
-  blocked at each stage (Plan with no report at all, Check naming what failed
-  inside the pass, Build, Scan, Deploy, Verify naming the probe), a cancelled
-  run, a superseded Verify, plus the checks report the action writes.
+- **The summary** rejects missing or duplicate reports and checks that
+  each planned image passed Scan, rollout and Verify at the same digest.
+  Cache hits and permitted skips have separate receipts.
 
 Run them on a laptop with `make test`; `make lint` needs
 Node alone. The Manifest gate runs there too, with a helm and a scratch

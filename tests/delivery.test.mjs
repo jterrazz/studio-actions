@@ -107,3 +107,14 @@ test('the BuildKit predicate must come from the digest returned by Buildx', asyn
     assert.notEqual(extract('other', predicate).status, 0);
     assert.notEqual(extract('expected', {}).status, 0);
 });
+
+test('delivery rejects failed planning, duplicate receipts and a missing deployment', () => {
+    const plan = {deployments: []};
+    const needs = {plan: {result:'success'}};
+    assert.throws(() => assertDelivered({plan}, {plan:{result:'failure'}}));
+    assert.throws(() => assertDelivered({}, needs));
+    for (const key of ['builds','scans','deploys','verifies']) {
+        assert.throws(() => assertDelivered({plan,[key]:[{},{}]}, needs), /Duplicate/);
+    }
+    assert.throws(() => assertDelivered({plan:{deployments:[{env:'prod'}]}, builds:[], deploys:[], verifies:[]}, needs), /Incomplete/);
+});

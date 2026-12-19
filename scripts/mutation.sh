@@ -2,7 +2,7 @@
 # invariant: the Makefile's `mutation` target, over the lines this push or pull request changed,
 # and only where it means something: the caller leaves it on, the Makefile has the target, and
 # the change touches more than Markdown and the manual under docs/. Each other case is recorded
-# as an "off" gate, with why, so the checks table never shows a pass that did not run.
+# as an "off" gate, with why, so the report never shows a pass that did not run.
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 if [ "$MUTATION" != "true" ]; then

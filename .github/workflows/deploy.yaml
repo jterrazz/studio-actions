@@ -338,4 +338,3 @@ jobs:
         uses: $/actions/write-summary
         with:
           needs: ${{ toJSON(needs) }}
-          image-name: ${{ inputs.image-name }}

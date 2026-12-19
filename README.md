@@ -9,11 +9,11 @@ composite actions they are built from.
 Every repository would otherwise copy the same pipeline and drift from it. A
 repository here carries a `Makefile` exposing `build`, `lint` and `test`, and
 one small file per family it uses: Check, Deploy, Publish, Watch. Change the
-pipeline once, every repository gets it, on its next run.
+pipeline once and update each caller's pin to adopt the change.
 
-A Deploy reads as one answer: Plan, Check beside Build, Scan, Deploy and
-Verify per environment, then a summary saying what deployed where, at which
-digest, whether it answers, and what the checks and the image scan found.
+A Deploy plans targets, checks the tree, builds and scans the image,
+then deploys and verifies each target. Summary checks the receipts.
+Read the job artifacts for image digests, findings and probe results.
 
 ## Thirty seconds
 

@@ -29,7 +29,6 @@ if [ "$count" -eq 0 ]; then
 else
   note="$count warnings"
   if [ "$count" -eq 1 ]; then note="1 warning"; fi
-  echo "$note" > "$GATE_NOTE_FILE"
   echo "hadolint: $note in $path, correct before building"
 fi
 exit "$status"
