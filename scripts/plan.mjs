@@ -93,7 +93,7 @@ function main() {
     if (env.GITHUB_OUTPUT) {
         writeFileSync(
             env.GITHUB_OUTPUT,
-            `builds=${JSON.stringify(result.builds)}\ndeployments=${JSON.stringify(result.deployments)}\n`,
+            `environments=${JSON.stringify(environmentsOf(manifest).map(([name]) => name))}\nbuilds=${JSON.stringify(result.builds)}\ndeployments=${JSON.stringify(result.deployments)}\n`,
             { flag: 'a' },
         );
     }

@@ -1,24 +1,15 @@
 ---
 name: studio-workflows
-description: "Shared CI/CD workflows for jterrazz projects: the Check, Deploy, Publish and Watch families (check.yaml, deploy.yaml, publish-npm.yaml). Use when setting up GitHub Actions, configuring CI, deploying or publishing, reading a run's summary, or debugging a workflow failure in a jterrazz repo."
+description: "Shared CI/CD workflows for jterrazz projects: the Check, Deploy, Publish and Warn families (check.yaml, deploy.yaml, publish-npm.yaml). Use when setting up GitHub Actions, configuring CI, deploying or publishing, reading a run's summary, or debugging a workflow failure in a jterrazz repo."
 ---
 
 # studio-workflows
 
-Part of the `@jterrazz` ecosystem: the reusable GitHub Actions workflows every
-project checks, deploys and publishes through. A repository carries one small
-file per family (`check.yaml`, `deploy.yaml`, `publish.yaml`, `watch.yaml`)
-and a `Makefile` exposing `build`, `lint` and `test`, and inherits the
-pipeline.
-
-Callers reference `@main`, so a change here lands on every repository's next
-run; the ref after `@` is the whole pipeline, so a branch or a commit there
-runs that one's actions. The shared workflows are `check`, `deploy`,
-`publish-npm`; the composite actions are `check`,
-`render-manifest`, `plan-deploy`, `connect-infra`, `connect-cluster`,
-`build-image`, `scan-image`, `stage-deploy`, `deploy-app`, `verify-app`,
-`prune-images`, `write-summary`, `cache-artifacts` and
-`resolve-mutation-range`.
+Applications pin Check, Deploy and individual actions by commit. Move
+their references together after Self-test. A reusable workflow resolves
+its own actions at that revision. Some package workflows track main.
+Warn belongs to the caller. Watch checks platform drift in infrastructure.
+See the architecture guide for the current jobs and their actions.
 
 ## Where to read
 
