@@ -83,6 +83,7 @@ jobs:
     permissions:
       contents: read
     outputs:
+      environments: ${{ steps.plan.outputs.environments }}
       builds: ${{ steps.plan.outputs.builds }}
       deployments: ${{ steps.plan.outputs.deployments }}
     steps:
@@ -323,6 +324,7 @@ jobs:
       - name: Prune old images
         uses: $/actions/prune-images
         with:
+          environments: ${{ needs.plan.outputs.environments }}
           image-name: ${{ inputs.image-name }}
 
   summary:

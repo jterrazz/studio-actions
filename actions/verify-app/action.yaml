@@ -69,6 +69,7 @@ runs:
       run: |
         set -euo pipefail
         "$GITHUB_ACTION_PATH/../../scripts/promote.sh" "$IMAGE" "$DIGEST" "$ALIAS"
+        "$GITHUB_ACTION_PATH/../../scripts/promote.sh" "$IMAGE" "$DIGEST" "verified-$ENVIRONMENT-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT"
         report="$RUNNER_TEMP/studio-report/verify-$ENVIRONMENT.json"
         jq --arg alias "$ALIAS" '.promoted = $alias' "$report" > "$report.tmp" && mv "$report.tmp" "$report"
 

@@ -2,6 +2,9 @@ name: Prune images
 description: Delete old registry tags, keeping latest, the newest v* versions and the newest sha-* builds
 
 inputs:
+  environments:
+    description: JSON array of all environments in the plan
+    required: true
   registry:
     description: Container registry hostname
     default: "registry.internal.jterrazz.com"
@@ -16,6 +19,7 @@ runs:
       shell: bash
       env:
         REGISTRY: ${{ inputs.registry }}
+        ENVIRONMENTS: ${{ inputs.environments }}
         IMAGE: ${{ inputs.image-name }}
       # value: a release is live by now, so a registry hiccup here warns and blocks nothing.
       run: |

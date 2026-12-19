@@ -16,6 +16,9 @@ inputs:
     default: ""
 
 outputs:
+  environments:
+    description: Every environment sharing the image, including untouched releases
+    value: ${{ steps.plan.outputs.environments }}
   builds:
     description: JSON array of {sha, short, tag, ref}, one per image to build
     value: ${{ steps.plan.outputs.builds }}

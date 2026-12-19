@@ -285,7 +285,11 @@ facts behind the actions:
   and RoleBinding before Helm runs.
 - **prune-images** keeps a recent `sha-*` build because another run may be
   about to deploy it, and deletes a digest only when no kept tag shares it.
-  The registry's blobs are swept by the infrastructure's weekly `registry-gc`.
+  Verify marks successful digests by environment, run number and attempt.
+  Pruning protects both latest verified runs per environment and all live
+  Deployment and ReplicaSet digests, including untouched environments.
+  Incomplete inventories block deletion. A registry refusal warns and
+  counts only completed deletions. Zot collects unreferenced blobs.
 
 What the manifest holds, and what the cluster promises an app in return, are
 `studio-infrastructure`'s [manifest chart](https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/charts/manifest/README.md).
