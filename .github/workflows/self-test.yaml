@@ -184,10 +184,14 @@ jobs:
         run: |
           set -euo pipefail
           gh api "repos/$REPOSITORY/actions/runs/$RUN/jobs?filter=latest&per_page=100" \
-            --jq '[.jobs[] | select(.name | startswith("Deploy · dry run / ")) | {name: (.name | sub("^Deploy · dry run / "; "")), conclusion}]' > "$RUNNER_TEMP/jobs.json"
+            --jq '[.jobs[] | select(.name | startswith("Deploy · dry run / ")) | {name: (.name | sub("^Deploy · dry run / "; "")), conclusion, run_attempt}]' > "$RUNNER_TEMP/jobs.json"
           jq . "$RUNNER_TEMP/jobs.json"
           jq -e 'map(select(.conclusion == "success") | .name) | sort == ["Check","Plan","Summary"]' "$RUNNER_TEMP/jobs.json"
           jq -e 'map(select(.conclusion == "skipped") | .name | split(" ")[0]) | sort == ["Build","Deploy","Scan","Verify"]' "$RUNNER_TEMP/jobs.json"
+
+          attempt=$(jq -er '.[] | select(.name == "Check") | .run_attempt' "$RUNNER_TEMP/jobs.json")
+          gh api "repos/$REPOSITORY/actions/runs/$RUN/artifacts?per_page=100" |
+            jq -e --arg report "check-deploy-$attempt" '[.artifacts[] | select(.name == $report and .expired == false)] | length == 1'
 
   check-passing:
     name: Check · passing fixture

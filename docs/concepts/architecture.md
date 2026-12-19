@@ -195,14 +195,15 @@ keeps a folder an older contract read (`application.yaml`, `dashboards/`,
 Each expected gate needs one record. Only Install and Mutation can be
 disabled for their documented reasons. A cached pass still needs a record.
 Check fails on incomplete evidence. Deploy needs its artifact ID unless
-a schedule skipped Check. Summary reads that exact artifact separately
+a schedule skipped Check. A unique name per Deploy attempt prevents a
+standalone Check from hiding it. Summary reads that exact artifact separately
 from other reports and rejects duplicates before judging delivery.
 The required Self-test verdict also checks which jobs ran on a dry Deploy
 and whether the change called for a scan.
 
 [Summary](../../scripts/summary.mjs) reports the number of verified targets
 or an empty plan. An incomplete delivery fails. Read the corresponding
-job and its JSON artifact for the details. Preserve `plan`, `check`,
+job and its JSON artifact for the details. Preserve `plan`, `check-deploy-<attempt>`,
 `build-<7>`, `scan-<7>`, `deploy-<env>` and `verify-<env>` for replay.
 
 ### The scan
