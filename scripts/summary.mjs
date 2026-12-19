@@ -2,7 +2,7 @@
 // invariant: the one answer a Deploy run gives, read without opening a log: what deployed where,
 // at which digest, whether it answers, what the checks said and what the image carries. Every
 // job hands its facts over as a JSON report (an artifact); this renders them, and the job results
-// (`needs`), into the run's Markdown summary. A missing report means its job never ran.
+// (`needs`), into the run's Markdown summary.
 
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -253,24 +253,58 @@ export function checkReport(lines, expected) {
         const index = expected.indexOf(gate.name);
         return index === -1 ? expected.length : index;
     };
-    return { gates: [...gates, ...missing].sort((a, b) => order(a) - order(b)) };
+    return { expected, gates: [...gates, ...missing].sort((a, b) => order(a) - order(b)) };
+}
+
+const required = ['Install', 'Build', 'Lint', 'Test', 'Mutation'];
+const disabled = {
+    Install: ['no lockfile'],
+    Mutation: ['off on this run', 'no mutation target', 'only Markdown and docs/ changed'],
+};
+
+export function validCheck(check) {
+    const { expected, gates } = check ?? {};
+    return Array.isArray(expected) && Array.isArray(gates) &&
+        required.every(name => expected.includes(name)) &&
+        expected.every(name => [...required, 'Dockerfile', 'Manifest'].includes(name)) &&
+        new Set(expected).size === expected.length && gates.length === expected.length &&
+        expected.every((name, index) => {
+            const gate = gates[index];
+            return gate?.name === name && (gate.outcome === 'success' ||
+                (gate.outcome === 'off' && disabled[name]?.includes(gate.note)));
+        });
+}
+
+export function assertChecked(check, needs, event) {
+    if (event === 'schedule' && needs.check?.result === 'skipped') return;
+    if (needs.check?.result !== 'success' || !needs.check.outputs?.report || !validCheck(check)) {
+        throw new Error('Missing, duplicate or unsuccessful check evidence');
+    }
 }
 
 /** The Markdown a Check run ends on: its verdict, then the table of its passes. */
 export function renderCheck(check) {
     const failed = check.gates.filter((gate) => gate.outcome === 'failure').map((gate) => gate.name);
-    const title = failed.length ? `## ❌ Check failed at ${failed.join(', ')}` : '## ✅ Check passed';
+    const title = failed.length ? `## ❌ Check failed at ${failed.join(', ')}` : validCheck(check) ? '## ✅ Check passed' : '## ❌ Check incomplete';
     return `${title}\n\n${checksSection(check).replace('### Checks\n\n', '')}\n`;
 }
 
 /** Every report a directory holds, by kind. */
 export function readReports(directory) {
-    const files = readdirSync(directory).filter((name) => name.endsWith('.json'));
-    const read = (name) => JSON.parse(readFileSync(join(directory, name), 'utf8'));
-    const of = (prefix) => files.filter((name) => name.startsWith(`${prefix}-`)).map(read);
+    const files = readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
+        if (entry.isFile()) return entry.name.endsWith('.json') ? [entry.name] : [];
+        const contents = readdirSync(join(directory, entry.name));
+        if (contents.length !== 1 || contents[0] !== entry.name + '.json') throw new Error('Unexpected artifact contents');
+        return [join(entry.name, contents[0])];
+    });
+    const names = files.map(file => file.split('/').pop());
+    if (new Set(names).size !== files.length) throw new Error('Duplicate report');
+    const lookup = name => files[names.indexOf(name)];
+    const read = (name) => JSON.parse(readFileSync(join(directory, lookup(name)), 'utf8'));
+    const of = (prefix) => names.filter((name) => name.startsWith(`${prefix}-`)).map(read);
     return {
-        plan: files.includes('plan.json') ? read('plan.json') : undefined,
-        check: files.includes('check.json') ? read('check.json') : undefined,
+        plan: names.includes('plan.json') ? read('plan.json') : undefined,
+        check: names.includes('check.json') ? read('check.json') : undefined,
         builds: of('build'),
         scans: of('scan'),
         deploys: of('deploy'),
@@ -282,6 +316,7 @@ function mainCheck() {
     const env = process.env;
     const lines = existsSync(env.GATES_FILE) ? readFileSync(env.GATES_FILE, 'utf8').split('\n') : [];
     const check = checkReport(lines, env.EXPECTED_GATES.split(','));
+    if (!validCheck(check)) process.exitCode = 1;
     writeFileSync(env.REPORT_FILE, `${JSON.stringify(check, null, 2)}\n`);
     if (env.SUMMARY === 'true' && env.GITHUB_STEP_SUMMARY) {
         writeFileSync(env.GITHUB_STEP_SUMMARY, renderCheck(check), { flag: 'a' });
@@ -292,6 +327,9 @@ function mainCheck() {
 export function assertDelivered({plan, builds, scans, deploys, verifies}, needs) {
     if (needs.plan?.result !== 'success') return;
     if (!Array.isArray(plan?.deployments)) throw new Error('Missing plan report');
+    for (const [rows, key] of [[builds,'tag'],[scans,'tag'],[deploys,'env'],[verifies,'env']]) {
+        if (rows && new Set(rows.map(row => row[key])).size !== rows.length) throw new Error('Duplicate delivery evidence');
+    }
     for (const target of plan.deployments) {
         const build = builds.find(item => item.sha === target.sha && item.tag === target.tag);
         const scan = scans?.find(item => item.tag === target.tag);
@@ -312,11 +350,12 @@ function main() {
     const reports = readReports(env.REPORT_DIR);
     const needs = JSON.parse(env.NEEDS || '{}');
     try {
+        assertChecked(reports.check, needs, env.EVENT);
         assertDelivered(reports, needs);
     } catch (error) {
         console.log(`::error::${error.message}`);
         process.exitCode = 1;
-        needs.verify = { result: 'failure' };
+        needs[validCheck(reports.check) || env.EVENT === 'schedule' ? 'verify' : 'check'] = { result: 'failure' };
     }
     const markdown = render(reports, needs, {
         message: env.COMMIT_MESSAGE,

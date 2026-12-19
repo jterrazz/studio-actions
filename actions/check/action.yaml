@@ -36,6 +36,11 @@ inputs:
     description: Name of the artifact the checks report is uploaded as (empty uploads none)
     default: "check"
 
+outputs:
+  report:
+    description: Artifact ID of this job's checks report
+    value: ${{ steps.upload.outputs.artifact-id }}
+
 runs:
   using: composite
   steps:
@@ -263,9 +268,11 @@ runs:
       run: node "$GITHUB_ACTION_PATH/../../scripts/summary.mjs" check
 
     - name: Upload the checks report
+      id: upload
       if: always() && steps.prepare.outcome == 'success' && inputs.report != ''
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: ${{ inputs.report }}
         path: ${{ runner.temp }}/studio-check/check.json
+        if-no-files-found: error
         retention-days: 7

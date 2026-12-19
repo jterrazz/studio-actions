@@ -112,6 +112,8 @@ jobs:
   # value: a schedule rebuilds a commit its push already checked, so it skips Check: the image is
   # what changed, and Scan reads it.
   check:
+    outputs:
+      report: ${{ steps.checked.outputs.report }}
     name: Check
     if: github.event_name != 'schedule'
     runs-on: ${{ fromJSON(github.event.repository.private && vars.STUDIO_RUNNER == 'studio-vm' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && '["self-hosted","linux","studio-vm"]' || (vars.STUDIO_RUNNER == 'ubuntu-latest' && '"ubuntu-latest"' || '"ubuntu-26.04-arm"')) }}
@@ -127,6 +129,7 @@ jobs:
           fetch-depth: ${{ inputs.mutation && github.event_name == 'push' && '0' || '1' }}
 
       - name: Check
+        id: checked
         uses: $/actions/check
         with:
           node-version: ${{ inputs.node-version }}
@@ -235,7 +238,7 @@ jobs:
     name: Deploy · ${{ matrix.target.env }}
     needs: [plan, check, scan]
     # invariant: a skipped Check is a schedule's, never a failed one's.
-    if: ${{ !cancelled() && needs.scan.result == 'success' && (needs.check.result == 'success' || needs.check.result == 'skipped') }}
+    if: ${{ !cancelled() && needs.scan.result == 'success' && ((needs.check.result == 'success' && needs.check.outputs.report != '') || (github.event_name == 'schedule' && needs.check.result == 'skipped')) }}
     # invariant: the environment's branch policy is the gate on who deploys (main, and v* for a
     # `deploy: release` one); its token names the environment, not the ref, so this job holds no
     # registry account: Build staged the chart and the digest.
