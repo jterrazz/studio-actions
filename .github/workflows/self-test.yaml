@@ -183,14 +183,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
           RUN: ${{ github.run_id }}
-          ATTEMPT: ${{ github.run_attempt }}
         run: |
           set -euo pipefail
-          gh api "repos/$REPOSITORY/actions/runs/$RUN/attempts/$ATTEMPT/jobs?per_page=100" \
+          gh api "repos/$REPOSITORY/actions/runs/$RUN/jobs?filter=latest&per_page=100" \
             --jq '[.jobs[] | select(.name | startswith("Deploy · dry run / ")) | {name: (.name | sub("^Deploy · dry run / "; "")), conclusion}]' > "$RUNNER_TEMP/jobs.json"
           jq . "$RUNNER_TEMP/jobs.json"
-          jq -e 'map(select(.name == "Plan" or .name == "Check")) | length == 2 and all(.conclusion == "success")' "$RUNNER_TEMP/jobs.json"
-          jq -e 'map(select(.name | test("^(Build|Scan|Deploy|Verify) "))) | all(.conclusion == "skipped")' "$RUNNER_TEMP/jobs.json"
+          jq -e 'map(select(.conclusion == "success") | .name) | sort == ["Check","Plan","Summary"]' "$RUNNER_TEMP/jobs.json"
+          jq -e 'map(select(.conclusion == "skipped") | .name | split(" ")[0]) | sort == ["Build","Deploy","Scan","Verify"]' "$RUNNER_TEMP/jobs.json"
 
   check-passing:
     name: Check · passing fixture
@@ -338,3 +337,22 @@ jobs:
 
       - name: Test compiled image
         run: bash tests/compiled.sh
+
+  required:
+    name: Pipeline checks
+    if: always()
+    needs: [docs, scripts, manifest, workflow, deploy, deploy-assert, check-passing, check-failing, expect-failure, scan]
+    runs-on: ubuntu-26.04-arm
+    permissions: {}
+    steps:
+      - name: Check the fixtures and scan decision
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          jq -e '
+            .scripts.outputs.scan as $scan |
+            (del(.scan) | length == 9 and all(.[]; .result == "success"))
+            and .["check-failing"].outputs.outcome == "failure"
+            and (($scan == "true" and .scan.result == "success")
+              or ($scan == "false" and .scan.result == "skipped"))
+          ' <<< "$RESULTS"

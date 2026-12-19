@@ -196,6 +196,14 @@ keeps a folder an older contract read (`application.yaml`, `dashboards/`,
 
 ### The summary
 
+Each expected gate needs one record. Only Install and Mutation can be
+disabled for their documented reasons. A cached pass still needs a record.
+Check fails on incomplete evidence. Deploy needs its artifact ID unless
+a schedule skipped Check. Summary reads that exact artifact separately
+from other reports and rejects duplicates before judging delivery.
+The required Self-test verdict also checks which jobs ran on a dry Deploy
+and whether the change called for a scan.
+
 Every job writes its facts as a JSON report artifact (`plan`, `check`,
 `build-<7>`, `scan-<7>`, `deploy-<env>`, `verify-<env>`), and Summary renders
 them with the job results into the run's Markdown summary: a title (deployed

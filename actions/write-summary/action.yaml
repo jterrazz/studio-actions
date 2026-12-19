@@ -16,7 +16,14 @@ runs:
       uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
         path: ${{ runner.temp }}/studio-report
-        merge-multiple: true
+        pattern: "{plan,build-*,scan-*,deploy-*,verify-*}"
+
+    - name: Download the exact Check report
+      if: fromJSON(inputs.needs).check.outputs.report != ''
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        artifact-ids: ${{ fromJSON(inputs.needs).check.outputs.report }}
+        path: ${{ runner.temp }}/studio-report/check
 
     - name: Render
       shell: bash
