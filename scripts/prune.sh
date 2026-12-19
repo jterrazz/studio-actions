@@ -34,7 +34,7 @@ while read -r env; do
   awk -v prefix="verified-$env-" 'index($0,prefix)==1 {print}' "$work/tags" | sort -V | tail -n 2 >> "$work/aliases"
 done < "$work/envs"
 
-awk '/^v[0-9]/' "$work/tags" | sort -V | tail -n "${KEEP_VERSIONS:-3}" >> "$work/aliases"
+awk '/^v[0-9]/' "$work/tags" | sort -Vr | awk -v limit="${KEEP_VERSIONS:-3}" 'NR<=limit' >> "$work/aliases"
 while read -r tag; do
   digest=$(request -I "$base/manifests/$tag" | awk 'tolower($1)=="docker-content-digest:" {print $2}' | tr -d '\r')
   [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]] || { echo "Missing digest for $tag" >&2; exit 1; }
