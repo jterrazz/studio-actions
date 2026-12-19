@@ -220,7 +220,7 @@ jobs:
           set -euo pipefail
           file="$RUNNER_TEMP/Dockerfile"
           printf '%s\n' 'FROM alpine:3.22' 'RUN apk add --no-cache curl' > "$file"
-          if GATE_NOTE_FILE="$RUNNER_TEMP/note" bash scripts/hadolint.sh "$file" > "$RUNNER_TEMP/lint"; then exit 1; fi
+          if bash scripts/hadolint.sh "$file" > "$RUNNER_TEMP/lint"; then exit 1; fi
           grep -q DL3018 "$RUNNER_TEMP/lint"
 
   check-failing:
@@ -250,7 +250,7 @@ jobs:
           report="$RUNNER_TEMP/studio-check/check.json"
           jq . "$report"
           jq -e '[.gates[] | [.name, .outcome]] == [["Install","off"],["Build","success"],["Lint","failure"],["Test","not run"],["Mutation","not run"]]' "$report"
-          jq -e '.gates[] | select(.name == "Lint") | .note == "types, lint"' "$report"
+          jq -e '.gates[] | select(.name == "Lint") | .outcome == "failure" and (has("note") | not)' "$report"
 
   # invariant: the failing fixture must fail: its job stays green through continue-on-error, so
   # this job reads the outcome its Check step really had.
