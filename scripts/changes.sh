@@ -19,7 +19,7 @@ if [[ -n ${BASE:-} ]] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
       *) mutation=true ;;
     esac
     case "$path" in
-      .github/*|actions/scan-image/*|scripts/*|tests/fixtures/*) scan=true ;;
+      .github/*|actions/scan-image/*|actions/build-image/*|tests/compiled.sh|scripts/*|tests/fixtures/*) scan=true ;;
     esac
     case "$path" in
       .github/*|.infrastructure/*) alerts=true ;;

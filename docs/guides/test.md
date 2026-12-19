@@ -21,6 +21,12 @@ copy.
 | Expect the failing fixture to fail | the failing fixture's Check step really failed, read from its outcome, while its job stays green            |
 | Scan · known-vulnerable image    | `scan-image` on an image holding lodash 4.17.11 (a critical with a fix): reporting warns and passes, enforcing fails, a `.trivyignore.yaml` exception lets it through |
 
+The scan job also builds a compiled service from a Bun lock. The service
+answers its health check using lodash inside the executable. The lock exposes
+its critical vulnerability to Trivy and the combined inventory must include
+lodash, the development dependency and glibc. Run `bash tests/compiled.sh`
+with Docker and Trivy available at `$RUNNER_TEMP/trivy`.
+
 The unit tests (`node --test tests/*.test.mjs`, no dependency to install)
 cover three decisions:
 

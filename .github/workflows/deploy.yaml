@@ -39,6 +39,26 @@ on:
         description: Path to the Dockerfile
         default: "Dockerfile"
         type: string
+      bun-entry:
+        description: Relative service source or astro for a compiled Astro site
+        default: ""
+        type: string
+      bun-trim:
+        description: Trim the unused runtime in a Bun build
+        default: true
+        type: boolean
+      bun-bytecode:
+        description: Precompile ESM bytecode in a Bun build
+        default: false
+        type: boolean
+      bun-health:
+        description: Local path that answers with a 2xx in the compiled image
+        default: "/healthz"
+        type: string
+      bun-content:
+        description: Optional private content directory to preserve on the read-only filesystem
+        default: ""
+        type: string
       grants:
         description: A stand-in for studio-infrastructure's policy/applications.yaml, whose hosts each routed host is checked against, relative to the workspace (the self-test's fixtures alone; empty reads its main)
         default: ""
@@ -153,6 +173,11 @@ jobs:
           sha: ${{ matrix.build.sha }}
           alias: ${{ matrix.build.alias }}
           dockerfile: ${{ inputs.dockerfile }}
+          bun-entry: ${{ inputs.bun-entry }}
+          bun-trim: ${{ inputs.bun-trim }}
+          bun-bytecode: ${{ inputs.bun-bytecode }}
+          bun-health: ${{ inputs.bun-health }}
+          bun-content: ${{ inputs.bun-content }}
           report: build-${{ matrix.build.short }}
 
       - name: Stage deploy
@@ -181,8 +206,6 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ matrix.build.sha }}
-          sparse-checkout: .trivyignore.yaml
-          sparse-checkout-cone-mode: false
 
       - name: Connect to infrastructure
         uses: $/actions/connect-infra
@@ -203,6 +226,8 @@ jobs:
           image: ${{ env.REGISTRY }}/${{ inputs.image-name }}@${{ steps.stage.outputs.digest }}
           tag: ${{ matrix.build.tag }}
           summary: false
+          bun-entry: ${{ inputs.bun-entry }}
+          dockerfile: ${{ inputs.dockerfile }}
           report: scan-${{ matrix.build.short }}
           evidence: proof-${{ matrix.build.tag }}
 
