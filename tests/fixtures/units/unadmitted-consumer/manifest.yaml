@@ -12,7 +12,7 @@ runtime:
     port: 3000
 
 connections:
-  consumes: [plan]
+  consumes: [kaneo]
 
 environments:
   prod:
