@@ -1,31 +1,30 @@
-# The corpus
+# Documentation map
 
-Shared CI and CD for the `@jterrazz` ecosystem: what the reusable workflows
-and actions do, how they are named, how a change to them is made and proven,
-and what a repository carries to call them.
+Every page of the manual, by what you came to do.
 
-## Guides
+## Do something
 
-| Page                                                | Holds                                                                                 |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| [wire-a-repository.md](guides/wire-a-repository.md) | The files a consuming repository carries, per family, and the Makefile they call      |
-| [develop.md](guides/develop.md)                     | Which file a change opens, the rules the layout holds to, and what moves in step      |
-| [test.md](guides/test.md)                           | What Self-test proves at a change's own commit, and what only a real Deploy proves    |
+- [Wire a repository](guides/wire-a-repository.md): the files to add so your repository
+  is checked, published or deployed.
+- [Compile with Bun](guides/compile-with-bun.md): ship a service or an Astro site as one
+  executable, with no Dockerfile to write.
+- [Develop](guides/develop.md): which file to open for a change here, and the rules that
+  keep the pipeline in one piece.
+- [Test](guides/test.md): what is proven before a caller sees your change, and how to
+  roll it out.
 
-## Concepts
+## Understand
 
-| Page                                              | Holds                                                                                   |
-| ------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| [architecture.md](concepts/architecture.md)       | The four families, the Check, the Deploy run and its summary, the Publish, the actions |
-| [artifacts-cache.md](concepts/artifacts-cache.md) | Why CI keeps one cache root, and how its key tracks HEAD                                |
+- [Architecture](concepts/architecture.md): follow one commit from a push to a running app.
+- [What can stop a deploy](concepts/what-can-stop-a-deploy.md): the six moments where a
+  bad release is refused.
+- [The build cache](concepts/artifacts-cache.md): why the second run is faster, and what
+  is left out on purpose.
 
-## Reference
+## Look up
 
-| Page                              | Holds                                                                         |
-| --------------------------------- | ----------------------------------------------------------------------------- |
-| [naming.md](reference/naming.md)  | The naming rule of each level, from the workflow file to the step             |
-| [secrets.md](reference/secrets.md) | Why a caller stores no secret: each service takes the job's GitHub OIDC token, and what that trust still leaves open |
-
-This repository ships nothing of its own, so it carries no `guides/release.md`
-and no `start/` tutorial: [architecture.md](concepts/architecture.md) names
-the cluster a Deploy deploys to and the manifest an app repository owns.
+- [Workflows](reference/workflows.md): every input of Check, Deploy and Publish, and the
+  reports a run leaves.
+- [Actions](reference/actions.md): the building blocks, one line each.
+- [Naming](reference/naming.md): what to call a file, a job and a step.
+- [Secrets](reference/secrets.md): why your repository stores none.

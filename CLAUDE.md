@@ -20,11 +20,15 @@ whatever ref a caller writes is the whole pipeline it gets.
 
 | Question                                                    | Chapter                                                          |
 | ----------------------------------------------------------- | ---------------------------------------------------------------- |
-| What does each workflow and action do, and what does it take? | [docs/concepts/architecture.md](docs/concepts/architecture.md)   |
+| What happens between a push and a running app? | [docs/concepts/architecture.md](docs/concepts/architecture.md)   |
+| What can refuse a release, and why?                         | [docs/concepts/what-can-stop-a-deploy.md](docs/concepts/what-can-stop-a-deploy.md) |
+| Which options does a workflow take, which reports does it leave? | [docs/reference/workflows.md](docs/reference/workflows.md) |
+| Which actions exist?                                         | [docs/reference/actions.md](docs/reference/actions.md) |
 | What is each file, job and step named?                      | [docs/reference/naming.md](docs/reference/naming.md)             |
 | I am changing a workflow, an action or a script             | [docs/guides/develop.md](docs/guides/develop.md)                 |
 | How do I prove a change before a consumer feels it?         | [docs/guides/test.md](docs/guides/test.md)                       |
 | I am setting a repository up to use these                   | [docs/guides/wire-a-repository.md](docs/guides/wire-a-repository.md) |
+| How is a service or an Astro site compiled with Bun?        | [docs/guides/compile-with-bun.md](docs/guides/compile-with-bun.md) |
 | Which secrets, and where do they come from?                 | [docs/reference/secrets.md](docs/reference/secrets.md)           |
 
 The chart a Deploy deploys through, and the manifest an app owns, are

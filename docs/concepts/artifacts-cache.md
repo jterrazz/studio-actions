@@ -1,57 +1,71 @@
-# The `.artifacts` cache
+# Why the second run is faster
 
-Why CI keeps one cache root, and how its key is built.
+Compilers remember their last run in small files. CI keeps those files between two runs,
+so your next push does not start from nothing.
 
-The three gates run against a restored `.artifacts/`, the single root every
-`@jterrazz` repository writes build and tool state under: `.artifacts/tsc/`
-for the incremental buildinfo, then `vitest/`, `knip/`, `next/`, `cargo/`,
-`playwright/`. One entry warms every toolchain in the repo at once, so a
-compile survives between runs instead of starting cold on every push.
-[`actions/check`](../../actions/check) restores it before the gates and saves
-it after them, wherever a check runs; a repository whose check is its own
-calls [`actions/cache-artifacts`](../../actions/cache-artifacts) for the same
-cache.
+## One folder for every tool
 
-A consumer does nothing to benefit but point its tools there, as
-[wire-a-repository.md](../guides/wire-a-repository.md). A repository that writes nothing
-under `.artifacts/` is unaffected: the restore misses, the save finds no path
-and logs a warning, and neither fails the job.
+Say your tests use Vitest and your types TypeScript. Each writes its notes under one
+folder, `.artifacts/`:
 
-Two things are deliberately not cached. `dist/` stays out, because a release
-must ship what the commit says and not what a cache remembers. So does
-`node_modules/`, which is the package manager's concern and is already
-handled by `setup-node`'s `cache: npm`.
+```text
+.artifacts/
+├─ tsc/
+├─ vitest/
+├─ knip/
+└─ playwright/
+```
 
-A Docker image's layers are a cache of their own, which Build keeps in
-GitHub's cache under the image's name
-([`actions/build-image`](../../actions/build-image)); both draw on the
-repository's 10 GB.
+One folder means one cache for the whole repository, whatever its tools.
+[`actions/check`](../../actions/check) restores it before the first pass and saves it after
+the last. A repository that writes its own check calls
+[`actions/cache-artifacts`](../../actions/cache-artifacts) for the same thing.
 
-Every run saves under `artifacts-<os>-<arch>-<lockfile hash>-<ref name>-<run id>`,
-the hash covering the lockfile of every toolchain the estate uses
-(`package-lock.json`, `bun.lock`, `pnpm-lock.yaml`, `go.sum`, `Cargo.lock`).
-A cache key is immutable once written, and a buildinfo changes with every
-commit, so one entry per run is what keeps the cache tracking HEAD rather
-than freezing at a branch's first green.
+You have one thing to do: [point your tools
+there](../guides/wire-a-repository.md#make-the-next-run-faster). If nothing is written
+there, nothing breaks: there is just nothing to restore.
 
-Restoring is therefore all prefix match, in two widening steps: the same
-branch's most recent run, then the same lockfile on any branch. That is how
-a fresh branch, and a `v*` tag, start from the tree `main` last left.
+## Each run saves its own copy
 
-It never widens past the lockfile. Tool state built against other
-dependencies is not inert: Vite's optimised dependencies, restored across a
-lockfile change, re-optimise in the middle of a browser run and fail tests
-that import them. A changed lockfile therefore starts cold, once, and its
-run seeds the entries every later run restores.
+GitHub never lets a run rewrite a cache. So each run saves under a new name:
 
-Restore and save are separate steps so the save can run on `always()`: a red
-run still compiled, and its retry is what most wants a warm tree. It needs no
-cache-hit guard, since a key carrying the run id is new by construction. A
-run that failed before its restore hands the save no key: the save notes
-that nothing was restored and saves nothing, rather than adding a second
-error under the first.
+```text
+artifacts-<os>-<arch>
+         -<hash of the lockfiles>
+         -<branch>
+         -<run id>
+```
 
-The cost is one entry per run against the repository's 10 GB budget, which
-GitHub evicts LRU, so the oldest runs fall off on their own, and what
-survives is the recent history that a restore would actually pick. Entries
-are small: tool state only, no `dist/`, no `node_modules/`.
+With a fixed name, the first green run of a branch would be frozen there, and every later
+push would drift further away from it.
+
+A new run then takes the closest copy it finds:
+
+1. the latest run of the same branch;
+2. the latest run of any branch with the same lockfiles;
+3. in `actions/check` only, the latest run of any branch, whatever its lockfiles.
+
+That is how a new branch, or a `v*` tag, starts from what `main` left. `cache-artifacts`
+stops at the second step, because some tools do not like files prepared for other
+dependencies: Vite can rebuild its own in the middle of a browser test and make it fail.
+
+## A failed run is saved too
+
+It compiled before it failed, and its next attempt is when a warm start helps you most. If
+the run stopped before the restore, there is nothing to save, and nothing is saved.
+
+## What is left out on purpose
+
+- **`dist/`**: a release must contain what the commit says, not what a cache remembers.
+- **`node_modules/`**: npm's own cache already covers it.
+- **The layers of a Docker image** have a separate cache, one per image, kept by
+  [`actions/build-image`](../../actions/build-image).
+
+Both caches share the 10 GB GitHub gives a repository. When it is full, GitHub removes
+the entries used longest ago, which are the ones no run would pick.
+
+## Next
+
+- [Wire a repository](../guides/wire-a-repository.md#make-the-next-run-faster) says where to
+  point each tool.
+- [Architecture](architecture.md#the-check) shows the passes this cache serves.

@@ -18,7 +18,11 @@ repository.
 
 | Need                                                                  | Read                               |
 | --------------------------------------------------------------------- | ---------------------------------- |
-| What a workflow or an action does, a Deploy run, its summary          | `docs/concepts/architecture.md`    |
+| What happens between a push and a running app                         | `docs/concepts/architecture.md`    |
+| What can refuse a release: manifest, scan, signature, rollout         | `docs/concepts/what-can-stop-a-deploy.md` |
+| The options of a workflow, and the reports a run leaves               | `docs/reference/workflows.md`      |
+| Which actions exist                                                   | `docs/reference/actions.md`        |
+| Compiling a service or an Astro site with Bun                         | `docs/guides/compile-with-bun.md`  |
 | What a file, a job or a step is named                                 | `docs/reference/naming.md`         |
 | Changing a workflow, an action or a script                            | `docs/guides/develop.md`           |
 | Proving a change before a consumer feels it                           | `docs/guides/test.md`              |

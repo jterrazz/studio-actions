@@ -1,29 +1,27 @@
 # Naming
 
-One rule per level, the same in every repository, so a run reads the same
-wherever it comes from.
+What to call each file, job and step, so that a run reads the same in every repository.
 
-| Level            | Rule                                                              | Examples                                         |
-| ---------------- | ----------------------------------------------------------------- | ------------------------------------------------ |
-| Workflow file    | kebab-case, `.yaml` only, the workflow's name                     | `check.yaml`, `deploy.yaml`                      |
-| Workflow         | one capitalised word: the intent                                  | Check, Deploy, Publish, Watch                    |
-| Run title        | `run-name`: subject, target, trigger                              | Deploy main · weekly rebuild                      |
-| Job              | a short name, its target after `·`, never the technical id        | Plan, Check, Build · sha-a0636b8, Deploy · prod  |
-| Job id           | short, the displayed name in lowercase                            | `deploy` shows as Deploy / Plan                  |
-| Step             | imperative verb and object, sentence case, four words at most     | Check out, Build image, Roll out                 |
-| Composite action | verb-object, kebab-case                                           | `scan-image`, `connect-infra`                    |
-| Shared workflow  | the family, then what it serves when there are several            | `deploy.yaml` (one), `publish-npm.yaml`       |
-| Emoji            | in a summary only, for a state (✅ ⚠️ ❌), never in a name         |                                                  |
+| Level            | Rule                                                            | Example                                       |
+| ---------------- | --------------------------------------------------------------- | --------------------------------------------- |
+| Workflow file    | The workflow's name, in kebab-case, ending in `.yaml`           | `check.yaml`                                  |
+| Workflow         | One capitalised word that says why it runs                      | Check, Deploy, Publish, Watch                 |
+| Run title        | `run-name`: what, where, started by what                        | Deploy main · weekly rebuild                  |
+| Job              | A short name, then its target after `·`                         | Plan, Build · sha-a0636b8, Deploy · prod      |
+| Job id           | One short word, the job's name in lowercase                     | `deploy`                                      |
+| Step             | A verb and its object, four words at most                       | Check out, Build image, Roll out              |
+| Composite action | A verb and its object, in kebab-case                            | `scan-image`                                  |
+| Shared workflow  | The family, then what it serves when there are several          | `deploy.yaml`, `publish-npm.yaml`             |
+| Emoji            | In a summary, to show a state (✅ ⚠️ ❌). Never in a name       |                                               |
 
-A caller's job id is the prefix GitHub writes before every job of the shared
-workflow it calls, which is why it is one short word: `deploy` gives
-"Deploy / Build · sha-a0636b8", where a nested call once gave
-"deploy / Check / Check".
+Everything is in English, like GitHub's own pages.
 
-Names, steps and summaries are in English, like the code and GitHub's own
-interface.
+## Why a job id is one word
+
+GitHub writes it in front of every job of the workflow you call. `deploy` gives "Deploy / Build ·
+sha-a0636b8". A longer id would fill the line before the useful part.
 
 ## One exception
 
-- **This repository's own workflow is Self-test**, since `check.yaml` here is
-  the shared workflow every caller's Check calls.
+This repository tests itself with Self-test, not Check. Here, `check.yaml` is the workflow every
+other repository calls.

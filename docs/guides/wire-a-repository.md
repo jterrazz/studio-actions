@@ -1,32 +1,29 @@
-# Wiring a repository
+# Wire a repository
 
-A repository carries a `Makefile` and one small file per family it uses, and
-inherits the whole pipeline from here: a change made once reaches every
-repository.
+You will have a repository that checks every pull request, and publishes or deploys by
+itself. Count one `Makefile`, and one small file for each thing you want.
 
-Five rules hold everywhere:
+## Before you start
 
-- The `Makefile` exposes `build`, `lint` and `test`, whatever the toolchain.
-  A `mutation` target, where there is one, runs after them. A
-  `node_modules/.install` (or `node_modules`) target, where there is one, is
-  how the check installs.
-- Node.js 24 unless the caller says otherwise; `node-version: ''` skips it.
-- No secret is stored: a deploying or publishing job grants
-  `permissions: { contents: read, id-token: write }`, and every service takes
-  that OIDC token ([secrets](../reference/secrets.md)).
-- Build and tool state goes under `.artifacts/<tool>/`, gitignored: that is
-  the whole opt-in to the CI cache ([the cache](../concepts/artifacts-cache.md)).
-- The files and jobs are named as [Naming](../reference/naming.md) says.
+Write a `Makefile` with three targets, whatever your language:
 
-## Runner selection
+```make
+build:
+	npx tsc
+lint:
+	npx eslint .
+test:
+	npx vitest run
+```
 
-Check and Deploy read the repository variable `STUDIO_RUNNER`. Leave it
-unset for hosted Arm. Only a private repository with its own registered
-runners can select `studio-vm`. Fork pull requests stay hosted. Set the
-variable to `ubuntu-latest` and start a fresh run for hosted x64 recovery.
-A queued job keeps its original labels. Every image still targets Arm.
+Two more are read when they exist: `mutation`, run after the tests, and
+`node_modules/.install` (or `node_modules`), used to install so that `make build` does not
+install again. Without one, the lockfile decides (`npm ci` for `package-lock.json`).
 
-## A library or a tool
+In every example, `<full-commit-sha>` is a commit of this repository's `main` whose
+Self-test is green. [Pin it once](#pin-the-pipeline), the same everywhere.
+
+## Check every change
 
 ```yaml
 # .github/workflows/check.yaml
@@ -42,12 +39,15 @@ jobs:
     check:
         name: Check
         uses: jterrazz/studio-actions/.github/workflows/check.yaml@<full-commit-sha>
-        # with: { browsers: true } provisions chromium for specification.website() suites
 ```
 
-An npm package adds its Publish, which a GitHub Release starts. It passes
-the same inputs its Check passes, so the publish gate runs the suite the push
-gate ran:
+Open a pull request: a job named `Check / Check` appears on it. If your tests open a real
+browser, add `with: { browsers: true }` and Chromium is installed for them.
+
+## Publish a package to npm
+
+A GitHub Release starts it. Give it the same options as your Check, so that both run the
+same tests:
 
 ```yaml
 # .github/workflows/publish.yaml
@@ -67,83 +67,90 @@ jobs:
         uses: jterrazz/studio-actions/.github/workflows/publish-npm.yaml@<full-commit-sha>
 ```
 
-npm's trusted publisher, configured once on npmjs.com by the package's
-owner, names this file: renaming it stops publishing until the trusted
-publisher names the new one.
+On npmjs.com, the package's owner names this file once as its trusted publisher. Keep the
+name `publish.yaml`: npm trusts that exact name, and renaming the file stops publishing.
 
-## A Docker app deployed to the cluster
+When it worked, the run's page shows `✅ Published` with a link to the version.
 
-Check runs on pull requests only: a push to `main` is the release, and
-Deploy checks that commit beside the build.
+## Deploy an app
 
-```yaml
-# .github/workflows/deploy.yaml
-name: Deploy
-run-name: Deploy ${{ github.ref_name }} · ${{ github.event_name == 'schedule' && 'weekly rebuild' || github.event_name == 'workflow_dispatch' && format('manual run by {0}', github.triggering_actor) || format('push by {0}', github.triggering_actor) }}
+This part needs access to the cluster of
+[studio-infrastructure](https://github.com/jterrazz/studio-infrastructure).
 
-on:
-    push:
-        branches: [main]
-        tags: ['v*'] # only when an environment is `deploy: release`
-    # value: the weekly rebuild, so an untouched app still takes its base image's patches.
-    schedule:
-        - cron: '20 4 * * 0'
-    workflow_dispatch:
+1. **Describe the app** in a folder it owns:
 
-jobs:
-    deploy:
-        name: Deploy
-        permissions:
-            contents: read
-            id-token: write
-        uses: jterrazz/studio-actions/.github/workflows/deploy.yaml@<full-commit-sha>
-        with:
-            image-name: my-app
-```
+    ```text
+    .infrastructure/
+    ├─ manifest.yaml
+    └─ telemetry/
+       ├─ dashboards/<kind>.json
+       └─ alerts/<name>.yaml
+    ```
 
-`image-name` must equal the manifest's `identity.name`, or the run stops at
-Plan. The app owns its folder `.infrastructure/`:
+    Each environment of the manifest says `deploy: push` or `deploy: release`. The
+    [manifest chart](https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/charts/manifest/README.md)
+    explains every section. The `smoke` block of a route is what Verify calls after a
+    rollout.
 
-```text
-.infrastructure/
-  manifest.yaml                        the deploy contract, one file
-  telemetry/dashboards/<kind>.json     Grafana dashboards, one per file
-  telemetry/alerts/<name>.yaml         Grafana rule groups, one per file
-```
+2. **Create the GitHub environments first**, one per environment of the manifest. For
+   `prod`, that follows `main`:
 
-The manifest carries a `deploy:` (`push` or `release`) on every environment.
-Its schema and what each section
-renders are `studio-infrastructure`'s [manifest chart](https://github.com/jterrazz/studio-infrastructure/blob/main/src/kubernetes/charts/manifest/README.md).
-Check renders it on every pull request and Plan before every build, and
-checks every host it routes against the hosts `studio-infrastructure` grants
-the app (`applications`), so a manifest the chart or the grants refuse
-never reaches the cluster
-([the manifest](../concepts/architecture.md#the-manifest)).
-Each route's `smoke` block there is what Verify probes after a rollout.
+    ```sh
+    gh api -X PUT repos/jterrazz/<repo>/environments/prod \
+      -F 'deployment_branch_policy[protected_branches]=false' \
+      -F 'deployment_branch_policy[custom_branch_policies]=true'
+    gh api -X POST \
+      repos/jterrazz/<repo>/environments/prod/deployment-branch-policies \
+      -f name=main -f type=branch
+    ```
 
-Each environment of the manifest is also a GitHub environment of the
-repository (`shared` for a shared app), and its deployment branch policy is
-the gate on who deploys: `main` alone for a `deploy: push` one, `main` and
-the tag pattern `v*` for a `deploy: release` one, since its weekly rebuild
-runs from `main`. Create it before the first deploy; a Deploy job naming a
-missing environment creates it with no policy at all, and an environment
-with no policy lets any branch join the tailnet
-([secrets](../reference/secrets.md)):
+    For `deploy: release`, allow the tag pattern `v*` as well as `main`, which its weekly
+    rebuild runs from. Do not skip this step: a job that names a missing environment
+    creates it with no rule at all, and any branch could then use it.
 
-```sh
-gh api -X PUT repos/jterrazz/<repo>/environments/<env> \
-  -F 'deployment_branch_policy[protected_branches]=false' \
-  -F 'deployment_branch_policy[custom_branch_policies]=true'
-gh api -X POST repos/jterrazz/<repo>/environments/<env>/deployment-branch-policies \
-  -f name=main -f type=branch
-```
+3. **Add the workflow.** `image-name` must equal `identity.name` in the manifest, or the
+   run stops at Plan:
 
-Stagger the schedule's minute across apps. The weekly rebuild takes a
-floating base tag's patches (`node:24-alpine`) within a week, for about
-three runner minutes an app on a private repository's quota; a fix to a
-known vulnerability does not wait for it, since Renovate's security lane
-opens it at once. An exact tag moves through the Renovate preset beside the
-workflows:
+    ```yaml
+    # .github/workflows/deploy.yaml
+    name: Deploy
+    run-name: Deploy ${{ github.ref_name }} · ${{ github.event_name == 'schedule' && 'weekly rebuild' || github.event_name == 'workflow_dispatch' && format('manual run by {0}', github.triggering_actor) || format('push by {0}', github.triggering_actor) }}
+
+    on:
+        push:
+            branches: [main]
+            tags: ['v*'] # only when an environment is `deploy: release`
+        schedule:
+            - cron: '20 4 * * 0'
+        workflow_dispatch:
+
+    jobs:
+        deploy:
+            name: Deploy
+            permissions:
+                contents: read
+                id-token: write
+            uses: jterrazz/studio-actions/.github/workflows/deploy.yaml@<full-commit-sha>
+            with:
+                image-name: my-app
+    ```
+
+    Pick another minute than your other apps, so they do not all rebuild at once.
+
+4. **Keep Check on pull requests only.** Remove `push` from its file: Deploy already
+   checks each commit of `main`.
+
+5. **Merge.** The run ends on `Verified deployments: 1`.
+
+For several apps in one repository, point `dockerfile:` and `manifest:` at each app's
+folder, and limit its push with `paths:`. The build still starts from the root.
+
+No `Dockerfile` yet? [Compile with Bun](compile-with-bun.md) does without.
+
+### Keep its base image fresh
+
+A tag such as `node:24-alpine` takes its fixes at the weekly rebuild. An exact version, such as
+`caddy:2.10.2`, needs Renovate to move it:
 
 ```json
 {
@@ -152,68 +159,24 @@ workflows:
 }
 ```
 
-[`renovate/apps.json`](../../renovate/apps.json) says what it moves and what
-it merges by itself.
+A fix for a known flaw opens at once, without waiting for the week.
+[`renovate/apps.json`](../../renovate/apps.json) says what it merges by itself.
 
-## Compiling a service or site
+## Hear about a failure on main
 
-Add these inputs to the Deploy call. The action supplies the Dockerfile and
-Bun 1.5.0. Keep one root lock (`bun.lock` or `package-lock.json`) and a
-`.dockerignore` excluding local environment files, dependencies, generated
-output and Git metadata. The frozen install runs in a Linux arm64 builder.
+A red run on `main` has no pull request to show it. Copy
+[`warn.yaml`](../../.github/workflows/warn.yaml), and replace `Self-test` with the names of
+your own workflows. Leave out its `workflow_dispatch` test, which only works here.
 
-```yaml
-with:
-    image-name: example
-    bun-entry: src/server.ts
-    bun-health: /ready
-    bun-bytecode: true
-```
+Slack then receives `CI · my-app · Deploy failed on main.` with a link to the run. A
+cancelled run sends nothing.
 
-The service imports its dependencies directly. Use `@jterrazz/telemetry/register`
-before the app and wrap HTTP and database operations explicitly. The probe
-starts the exact digest on a read-only filesystem with no external network,
-credentials or capabilities. Serve the health path on port 3000 with a 2xx
-response. The deployment manifest must also enable a read-only root.
-A service requiring migrations, workers or generated native code can keep
-its own Dockerfile. The scanner recognizes a root Bun lock and explicit
-compile commands there.
+The job may only ask for `id-token: write`, and never downloads the code that failed: it has
+an identity that the failed code must not borrow.
 
-For Astro 7, set `bun-entry: astro`, `bun-bytecode: true` and
-`bun-health: /`. The build reads the project's Astro config, substitutes
-the fetch adapter and resolves the server entry from the build config.
-Prerendered pages, fonts, scripts and images become file imports in the
-executable. Exact public paths and both HTML layouts resolve before SSR.
-The adapter passes unmatched routes to Astro, including custom error pages.
-No launch-time extraction or writable `/tmp` is needed. A private content
-tree read through the filesystem, such as signed articles, can accompany
-the executable with `bun-content: content`. It keeps its relative path under
-`/app` and stays outside the public file index. Include only publishable data.
+## Make the next run faster
 
-Qualify dynamic image processing, site-specific build steps, redirects,
-cookies, CSP and SSR routes in the consuming project. Test the home page,
-a prerender, an asset and a missing route on the final image. A custom build
-can use the same adapter by copying the pinned `actions/build-image/bun`
-directory as `studio-bun` and running `node studio-bun/astro.mjs` before
-compiling the generated `studio-site.mjs`.
-
-## Pinning the pipeline
-
-Use the full commit SHA of a green Self-test for every shared action and
-workflow in a repository. Update all references together in a pull request.
-When the cluster is rebuilt, refresh the public server CA from the node
-console in `actions/connect-cluster/server-ca.crt` before updating callers.
-
-## A probe of its own
-
-A scheduled probe (an upstream drift, a platform contract) is `watch.yaml`,
-named Watch, one job per probe. It is the repository's own: no shared
-workflow serves it.
-
-## Caching the build
-
-CI restores and saves `.artifacts/` around the check. A repository benefits
-by writing its tool state there and nowhere else:
+Check keeps `.artifacts/` between runs. Add it to `.gitignore` and point your tools there:
 
 | Tool       | Where to point it                                        |
 | ---------- | -------------------------------------------------------- |
@@ -224,4 +187,46 @@ by writing its tool state there and nowhere else:
 | cargo      | `CARGO_TARGET_DIR=.artifacts/cargo`                      |
 | playwright | `outputDir: '.artifacts/playwright'`                     |
 
-`dist/` stays out: a release ships what the commit says.
+Keep `dist/` out of it. [Why](../concepts/artifacts-cache.md#what-is-left-out-on-purpose).
+
+## Pin the pipeline
+
+Use one full commit for every workflow and action you call here, and move them together in
+one pull request. Two different commits would mean two halves of a pipeline nobody tested
+together.
+
+## Choose the machine it runs on
+
+By default, jobs run on GitHub's own Arm machines. The repository variable `STUDIO_RUNNER`
+changes that for Check and Deploy:
+
+| Value           | Where it runs                                                                    |
+| --------------- | -------------------------------------------------------------------------------- |
+| Unset           | GitHub's Arm machines                                                            |
+| `ubuntu-latest` | GitHub's x64 machines, useful when Arm has an outage                             |
+| `studio-vm`     | Your own runner, for a private repository that registered one                    |
+
+A pull request from a fork always stays on GitHub's machines, because it runs code from a
+stranger. After a change, start a new run: a waiting job keeps the machine it asked for.
+Images are built for Arm in every case.
+
+## Watch something of your own
+
+To check something on a schedule, such as an outside API that may change, write
+`watch.yaml`, named Watch, with one job per thing to check. Nothing here is shared for it.
+
+## If it goes wrong
+
+| You see                                              | It means                                    | Do this                                        |
+| ---------------------------------------------------- | ------------------------------------------- | ---------------------------------------------- |
+| `identity.name (…) differs from …`                   | The manifest and the workflow use two names | Give both the same one                         |
+| `… is not granted to my-app`                         | The platform did not give you this address  | Add it in studio-infrastructure, merged first  |
+| `each environment names deploy: push or deploy: release` | An environment has no `deploy`, or a typo | Write one of the two                           |
+| `No deployment planned`                              | This branch or tag matches no environment   | Nothing, if you expected it                    |
+| `Checkout differs from plan`                         | The build did not get the planned commit    | Start a new run                                |
+
+## Next
+
+- [Architecture](../concepts/architecture.md) follows your commit through the run you just started.
+- [Workflows](../reference/workflows.md) lists every option you can add under `with:`.
+- [Naming](../reference/naming.md) keeps your files recognisable to everyone else.
