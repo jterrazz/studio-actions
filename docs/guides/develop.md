@@ -1,68 +1,92 @@
-# Developing
+# Change the pipeline
 
-A change here is an edit to a workflow, an action or a script, and each consumer adopts the change by updating its commit pin. This guide says which file a change opens, the
-rules the layout holds to, and what has to move in step.
+Find the file to open, keep the rules that hold the pipeline together, and know what must
+move at the same time. Nothing you merge here reaches a repository until it moves its pin.
 
-## Which file a change opens
+## Start on your machine
 
-| Changing                                         | Open                                                                    |
-| ------------------------------------------------ | ----------------------------------------------------------------------- |
-| What a check runs, installs or records           | `actions/check/action.yaml`, `scripts/{gate,install,mutation,hadolint}.sh` |
-| What a Deploy builds, and where it deploys       | `scripts/plan.mjs`                                                      |
-| Which chart the apps deploy through              | `chart.lock`: the version and the digest, together                |
-| How a manifest is judged, and what a deploy hands the chart | `scripts/manifest.sh`, `deployer/context.sh` in the pinned chart                  |
-| How an environment is rolled out                 | `scripts/rollout.sh`, `scripts/stage.sh`                                |
-| The order and the jobs of a Deploy               | `.github/workflows/deploy.yaml`                                  |
-| One step of a Deploy                             | its action: `build-image`, `scan-image`, `deploy-app`, `verify-app`, `prune-images` |
-| The summary a Deploy ends on                     | `scripts/summary.mjs`                                                   |
-| `npm publish`           | `.github/workflows/publish-npm.yaml`                 |
-| How CI reaches the infrastructure                | `actions/connect-infra`, `actions/connect-cluster`                      |
-| What a page tells a reader                       | `docs/`, then the routing tables of `CLAUDE.md` and `skills/studio-workflows/SKILL.md` |
+Clone the repository. You need Node.js alone:
 
-## The rules the layout holds to
+```sh
+make test
+make lint
+```
 
-- **A shared workflow calls its actions from its own commit.** GitHub resolves
-  `$/actions/…` from the repository and revision of the reusable workflow.
-  The caller pins that revision once. The caller's checkout stays separate.
-- **No reusable workflow calls another.** A nested call names its jobs by its
-  call path ("deploy / Check / Check"). What every family shares is a
-  composite action.
-- **An action calls no other action of this repository.** A composite action
-  cannot name a sibling by a relative path, and naming it `@main` would run
-  `main`'s copy inside a branch under test. A job calls the actions it needs
-  one after the other instead.
-- **An action's logic is a script.** Every non-trivial step is a file in
-  `scripts/`, reached as `$GITHUB_ACTION_PATH/../../scripts/…`: the runner
-  downloads this whole repository for an action, at the action's ref, so the
-  script is the one of the same commit. A script is what the unit tests run.
-- **An option is an input, never a skipped step.** A shared workflow's job
-  lists only steps that run; the action decides inside.
-- **A pinned tool is a binary with a checksum** (Trivy, hadolint, actionlint, helm),
-  and an action from the marketplace is pinned by commit, which Renovate
-  moves.
-- **A job hands its facts on as a report artifact**, a JSON file the Summary
-  reads; job outputs carry only what a later job's `if:` or matrix needs.
+The first runs the unit tests. The second downloads the checker, then reads these pages, the comments and the names. For
+the workflows and shell scripts, install `zizmor`, `actionlint` and `shellcheck`, then run
+`make check`, which does everything.
 
-## What moves in step
+## Which file to open
 
-- `CLAUDE.md`'s routing table, `skills/studio-workflows/SKILL.md`'s and
-  `docs/README.md`'s map name the same pages; a page renamed in one is
-  renamed in the other two.
-- Test receipt changes against incomplete and duplicate reports in
-  `tests/summary.test.mjs` and against mismatched digests in `tests/delivery.test.mjs`.
-- `chart.lock` names a version and its digest, a line of
-  `studio-infrastructure`'s `charts/manifest.digests`; one moves with the
-  other. Run `make pin-chart VERSION=<version>` after the infrastructure
-  pipeline publishes `manifest-v<version>`. Check packages that tag and
-  verifies the digest before rendering.
-- `scripts/helm.sh` names a version and its checksums; Renovate moves the
-  version, the checksums follow by hand.
+| To change                                        | Open                                                                          |
+| ------------------------------------------------ | ----------------------------------------------------------------------------- |
+| What a check runs, installs or records           | `actions/check/action.yaml`, `scripts/{gate,install,mutation,hadolint}.sh`    |
+| Which pull requests skip the check               | `scripts/changes.sh`                                                          |
+| What a Deploy builds, and where it goes          | `scripts/plan.mjs`                                                            |
+| The order of its jobs                            | `.github/workflows/deploy.yaml`                                               |
+| One step of it                                   | `build-image`, `scan-image`, `deploy-app`, `verify-app` or `prune-images`, in `actions/` |
+| How an environment is rolled out                 | `scripts/rollout.sh`, `scripts/stage.sh`                                      |
+| How a manifest is judged                         | `scripts/manifest.sh`, and `deployer/context.sh` in the chart                 |
+| Which chart the apps use                         | `chart.lock`                                                                  |
+| The verdict at the end                           | `scripts/summary.mjs`                                                         |
+| `npm publish`                                    | `.github/workflows/publish-npm.yaml`                                          |
+| How a job reaches the infrastructure             | `actions/connect-infra`, `actions/connect-cluster`                            |
 
-## The comment a step earns
+## Six rules, and what breaks without them
 
-A step whose behaviour is not obvious from its name carries a comment stating
-the constraint that shaped it, opened by its kind (`invariant:`, `hazard:`,
-`outside:`, `value:`), which `make lint` enforces. The models are why Buildx
-runs with `network=host` (`actions/build-image`), why a registry credential
-rides a netrc file (`scripts/registry.sh`), and why Trivy is a pinned binary
-(`actions/scan-image`). A step that calls a well-known action needs none.
+- **A workflow calls its actions with `$/actions/…`.** GitHub then takes them from the
+  workflow's own commit. A fixed branch would mix two versions.
+- **A shared workflow never calls another.** The names pile up, and a job shows as
+  "deploy / Check / Check". What they share goes in an action.
+- **An action never calls another action of this repository.** It has no safe way to name it:
+  `@main` would run the code of `main` inside the branch you are testing. The job calls them one
+  after the other.
+- **The logic is in a script**, in `scripts/`. A unit test can run a script, not a block of YAML.
+  The action finds it with `$GITHUB_ACTION_PATH/../../scripts/…`.
+- **An option is an input, never a skipped step.** A run then lists only what happened.
+- **A tool is a binary with a checksum** (Trivy, hadolint, actionlint, helm), and a third-party
+  action is pinned to a commit. A tag can be rewritten by whoever takes over its repository.
+
+A job passes its facts on as a JSON report that Summary reads. Job outputs carry only what a
+later job needs to decide whether to run.
+
+## Say why in the comment
+
+When a step looks odd, a comment gives the constraint behind it. It opens with its kind, and
+`make lint` checks that:
+
+| Word         | It introduces                               |
+| ------------ | ------------------------------------------- |
+| `invariant:` | What must stay true                         |
+| `hazard:`    | What goes wrong if you change it carelessly |
+| `outside:`   | A fact about someone else's tool            |
+| `value:`     | Why this number, or this trade              |
+
+Good models: why Buildx uses `network=host` (`actions/build-image`), why Trivy is a binary
+(`actions/scan-image`). A step whose name says it all needs none.
+
+## Move to a new chart
+
+Once studio-infrastructure has published `manifest-v<version>`:
+
+```sh
+make pin-chart VERSION=8.2.0
+```
+
+It downloads that version, checks its digest, and rewrites `chart.lock`. The version and the
+digest always move together: one without the other fails every run. You need `helm` and `yq`.
+
+## Move these together
+
+- **A page you rename** is also named in `docs/README.md`, `CLAUDE.md` and
+  `skills/studio-workflows/SKILL.md`.
+- **A report whose shape changes** needs its tests: missing and duplicate reports in
+  `tests/summary.test.mjs`, digests that differ in `tests/delivery.test.mjs`.
+- **The Helm version** in `scripts/helm.sh`: Renovate moves the version, you copy the checksums.
+- **The cluster's public certificate**, `actions/connect-cluster/server-ca.crt`, after the cluster
+  is rebuilt. Take it from the node itself, before any caller moves its pin.
+
+## Next
+
+- [Test](test.md) says what proves your change, and how it reaches the first app.
+- [Actions](../reference/actions.md) lists what each building block does.

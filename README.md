@@ -1,21 +1,48 @@
 # studio-actions
 
-Shared CI and CD for the `@jterrazz` ecosystem: the reusable GitHub Actions
-workflows every repository calls to check, deploy and publish, and the
-composite actions they are built from.
+One pipeline that every `@jterrazz` repository calls to check its code, publish its
+package or put its app online, with one small file on the caller's side.
 
-## Why
+## Why it exists
 
-Every repository would otherwise copy the same pipeline and drift from it. A
-repository here carries a `Makefile` exposing `build`, `lint` and `test`, and
-one small file per family it uses: Check, Deploy, Publish, Watch. Change the
-pipeline once and update each caller's pin to adopt the change.
+Picture twenty repositories, each with its own copy of the same CI file. A scanner
+needs an urgent fix. You patch the first copy, then the second, and by the tenth they
+no longer look alike. Six months later nobody knows which one is right.
 
-A Deploy plans targets, checks the tree, builds and scans the image,
-then deploys and verifies each target. Summary checks the receipts.
-Read the job artifacts for image digests, findings and probe results.
+Here the pipeline is written once. A repository keeps a `Makefile` that knows how to
+build, lint and test it, and a few lines that call this one. Change the pipeline here,
+prove it, then move each caller to the new commit when you choose.
 
-## Thirty seconds
+## How it works
+
+The `Makefile` is the whole contract. The pipeline never asks whether you write
+TypeScript or Go: it runs `make build`, `make lint` and `make test`.
+
+```text
+        your repository
+  Makefile + one small file
+              │
+              ▼
+        studio-actions
+              │
+   ┌──────────┼──────────┐
+   ▼          ▼          ▼
+ Check      Publish    Deploy
+ is it      put it     put it
+ sound?     on npm     online
+```
+
+- **Check** installs, builds, lints and tests, on every pull request.
+- **Publish** checks the package again, then sends it to npm with a signed origin.
+- **Deploy** builds an image, scans it, rolls it out, and asks the app if it answers.
+  An image that fails on the way never becomes `latest`.
+
+Check needs nothing but GitHub. Deploy is tied to one cluster, described in
+[studio-infrastructure](https://github.com/jterrazz/studio-infrastructure).
+
+## Try it
+
+In a repository with a `Makefile` that has `build`, `lint` and `test`, add one file:
 
 ```yaml
 # .github/workflows/check.yaml
@@ -26,29 +53,27 @@ on:
 jobs:
     check:
         name: Check
-        uses: jterrazz/studio-actions/.github/workflows/check.yaml@main
+        uses: jterrazz/studio-actions/.github/workflows/check.yaml@<full-commit-sha>
 ```
 
-That installs, then runs `make build`, `make lint` and `make test` (and
-`make mutation` over the change) on every push and pull request.
+Replace `<full-commit-sha>` with a commit of `main` whose Self-test is green. Open a
+pull request. The run's page then ends on:
 
-For a compiled service or Astro site, [select the Bun build](docs/guides/wire-a-repository.md#compiling-a-service-or-site).
-The release inventory includes the lockfile and the image.
+```text
+Check passed
+4 passed (0 cached), 1 off.
+```
 
-## Working on it
+This project has a lockfile, so four passes ran: install, build, lint and test. The one
+that is off is mutation testing, which waits for a `mutation` target in your `Makefile`.
 
-`make lint` checks the manual, the comments and the names; `make test` runs
-the unit tests of the plan and the summary (Node alone, nothing to install).
-Self-test proves the actions on fixtures at the change's own commit
-([test](docs/guides/test.md)).
+## Find your way
 
-## Documentation
-
-[docs/README.md](docs/README.md) is the map. Start at
-[wire-a-repository](docs/guides/wire-a-repository.md) to set a repository
-up, [architecture](docs/concepts/architecture.md) for what each workflow and
-action does, and [test](docs/guides/test.md) for how a change is proven
-before it reaches `@main`.
-
-The cluster a Deploy deploys to is
-[jterrazz/studio-infrastructure](https://github.com/jterrazz/studio-infrastructure).
+| You want to                             | Read                                                         |
+| --------------------------------------- | ------------------------------------------------------------ |
+| Give your repository this pipeline      | [Wire a repository](docs/guides/wire-a-repository.md)        |
+| Follow one commit until it is online    | [Architecture](docs/concepts/architecture.md)                |
+| Know what stops a bad release           | [What can stop a deploy](docs/concepts/what-can-stop-a-deploy.md) |
+| Look up an option                       | [Workflows](docs/reference/workflows.md)                     |
+| Change the pipeline itself              | [Develop](docs/guides/develop.md)                            |
+| See every page                          | [The map](docs/README.md)                                    |
