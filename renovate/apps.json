@@ -6,7 +6,7 @@
     "A floating minor tag where the publisher offers one (node:24-alpine, oven/bun:1.4, ubuntu:26.04) takes its patches at build time, so it is left alone: never moved, never pinned by digest.",
     "An exact version (caddy:2.10.2) moves weekly: a patch merges itself once every check on its PR is green; a minor or a major stays a PR the owner reviews.",
     "npm: every non-major update of a repository is one grouped weekly PR the owner merges by hand once CI is green (the @jterrazz toolchain included); a major is its own PR, after approval.",
-    "Security lane: a version that fixes a known vulnerability (GitHub's Dependabot alerts, and OSV for direct npm dependencies), in base images and npm packages alike, opens at once, skips the schedule and the 3-day wait, and merges itself on green checks: once a fix is public, its exploit is hours away.",
+    "Security lane: a version that fixes a known vulnerability (GitHub's Dependabot alerts, and OSV for direct npm dependencies), in base images and npm packages alike, opens at once and skips the schedule and the 3-day wait. The owner merges it: a merge deploys to production (2026-12-25).",
     "The Mend-hosted app applies :dependencyDashboardApproval above this file (its global config, not a preset extended here): every update sat in Pending Approval and no PR opened. Turned off explicitly, since a repository's own config applies after the app's; a major still waits for its checkbox."
   ],
   "extends": ["config:recommended", "schedule:weekly"],
@@ -18,12 +18,12 @@
   "vulnerabilityAlerts": {
     "enabled": true,
     "labels": ["security"],
-    "automerge": true,
+    "automerge": false,
     "platformAutomerge": false
   },
   "packageRules": [
     {
-      "description": "npm: one weekly PR for every non-major update, merged by hand on green CI; the security lane still opens a fix at once and merges it itself.",
+      "description": "npm: one weekly PR for every non-major update, merged by hand on green CI; the security lane still opens a fix at once.",
       "matchManagers": ["npm"],
       "matchUpdateTypes": ["minor", "patch"],
       "groupName": "npm non-major",
