@@ -16,9 +16,10 @@ from the files in [`.github/workflows/`](../../.github/workflows).
 | `mutation`          | `true`                          | Runs the `mutation` target, if there is one, on what changed         |
 | `dockerfile`        | `Dockerfile`                    | The file the linter reads, if it exists. A warning fails the check   |
 | `manifest`          | `.infrastructure/manifest.yaml` | The manifest to render, if it exists                                 |
+| `timeout-minutes`   | `30`                            | How long a run may take, in minutes                                  |
 | `working-directory` | `.`                             | The folder that holds the `Makefile`                                 |
 
-A run has 30 minutes. `grants` also exists, for the tests of this repository alone.
+`grants` also exists, for the tests of this repository alone.
 
 ### How dependencies are installed
 
