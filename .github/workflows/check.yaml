@@ -35,6 +35,10 @@ on:
         description: A stand-in for studio-infrastructure's policy/applications.yaml, whose hosts each routed host is checked against, relative to the workspace (the self-test's fixtures alone; empty reads its main)
         default: ""
         type: string
+      timeout-minutes:
+        description: Minutes the job may take; raise it for a project whose mutation run is long
+        default: 30
+        type: number
       working-directory:
         description: The project's directory, where its Makefile is
         default: "."
@@ -57,7 +61,7 @@ jobs:
   check:
     name: Check
     runs-on: ${{ fromJSON(github.event.repository.private && vars.STUDIO_RUNNER == 'studio-vm' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && '["self-hosted","linux","studio-vm"]' || (vars.STUDIO_RUNNER == 'ubuntu-latest' && '"ubuntu-latest"' || '"ubuntu-26.04-arm"')) }}
-    timeout-minutes: 30
+    timeout-minutes: ${{ inputs.timeout-minutes }}
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
