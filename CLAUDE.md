@@ -1,5 +1,8 @@
 # Agent brief
 
+**Read [the constitution](CONSTITUTION.md) first.** It says what the maintainer expects of this project, and it wins
+over the code and every other page. Never edit it: when a task goes against it, stop and ask.
+
 The pipeline every `@jterrazz` repository inherits. This file routes; the
 knowledge is in [docs/](docs/README.md).
 

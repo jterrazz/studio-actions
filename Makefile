@@ -8,7 +8,7 @@ build:
 # hazard: an unpinned `--package` runs whichever release npx resolves on that machine, and a clean
 # tree went red on one older than the content kind; the pin moves when this tree adopts a release.
 lint:
-	npx --yes --package=@jterrazz/typescript@13.0.0 --package=@jterrazz/documentation@1.0.0 -- typescript check
+	npx --yes --package=@jterrazz/typescript@13.0.0 --package=@jterrazz/documentation@1.1.0 -- typescript check
 
 # invariant: the unit tests Self-test runs; Node alone, no dependency to install.
 test:
