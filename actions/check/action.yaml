@@ -107,6 +107,7 @@ runs:
           echo "manifest=$MANIFEST"
           echo "expected=$expected"
           echo "playwright=$playwright"
+          echo "playwright-path=$HOME/.cache/ms-playwright"
           echo "cache-paths=$WORKING_DIRECTORY/.artifacts"
         } >> "$GITHUB_OUTPUT"
 
@@ -171,7 +172,9 @@ runs:
       if: inputs.browsers == 'true'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: ~/.cache/ms-playwright
+        # outside: actions/cache versions the literal path but stores entries
+        # relative to the workspace. Expand ~ first to separate runner homes.
+        path: ${{ steps.prepare.outputs.playwright-path }}
         key: playwright-shell-${{ runner.os }}-${{ runner.arch }}-${{ steps.prepare.outputs.playwright }}
 
     - name: Install
