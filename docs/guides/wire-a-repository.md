@@ -20,6 +20,12 @@ Two more are read when they exist: `mutation`, run after the tests, and
 `node_modules/.install` (or `node_modules`), used to install so that `make build` does not
 install again. Without one, the lockfile decides (`npm ci` for `package-lock.json`).
 
+Make `lint`, `test` and `mutation` depend on `build` when they read its output.
+Check calls `make build` once. The later calls pass `-o build` so GNU Make reuses
+that output within the same job. Keep it intact through the last test. If a
+target needs a different build, give that prerequisite a separate name.
+Local calls such as `make test` still build their own prerequisites.
+
 In every example, `<full-commit-sha>` is a commit of this repository's `main` whose
 Self-test is green. [Pin it once](#pin-the-pipeline), the same everywhere.
 
@@ -42,7 +48,10 @@ jobs:
 ```
 
 Open a pull request: a job named `Check / Check` appears on it. If your tests open a real
-browser, add `with: { browsers: true }` and Chromium is installed for them.
+browser, add `with: { browsers: true }` to install Chromium Headless Shell
+and the system libraries used by Playwright's default headless launch. A suite
+that opens a visible window or uses the full `chromium` channel must also run
+`npx playwright install chromium` in its own setup before the first launch.
 
 ## Publish a package to npm
 

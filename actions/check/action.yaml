@@ -15,7 +15,7 @@ inputs:
     description: File that names the Go version, go.mod for one (empty skips it; Go is set up when this or go-version is set)
     default: ""
   browsers:
-    description: Provision Playwright chromium before Test, cached by the version the lockfile names
+    description: Provision Playwright Chromium Headless Shell before Test, cached by the version the lockfile names
     default: "false"
   mutation:
     description: Run the Makefile's `mutation` target after Test, over the change the event carries
@@ -175,7 +175,7 @@ runs:
         # outside: actions/cache versions the literal path but stores entries
         # relative to the workspace. Expand ~ first to separate runner homes.
         path: ${{ steps.prepare.outputs.playwright-path }}
-        key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.prepare.outputs.playwright }}
+        key: playwright-shell-${{ runner.os }}-${{ runner.arch }}-${{ steps.prepare.outputs.playwright }}
 
     - name: Install
       shell: bash
@@ -197,7 +197,7 @@ runs:
       shell: bash
       working-directory: ${{ inputs.working-directory }}
       run: |
-        npx playwright install chromium
+        npx playwright install --only-shell chromium
         for attempt in 1 2 3; do
           if sudo env "PATH=$PATH" timeout -k 10 120 npx playwright install-deps chromium; then
             exit 0
@@ -212,10 +212,12 @@ runs:
       working-directory: ${{ inputs.working-directory }}
       run: exec "$GITHUB_ACTION_PATH/../../scripts/gate.sh" Build make build
 
+    # invariant: Build already ran in this job. Treat just that target as up to date,
+    # including when it is phony. Lint, Test and Mutation still run their own prerequisites.
     - name: Lint
       shell: bash
       working-directory: ${{ inputs.working-directory }}
-      run: exec "$GITHUB_ACTION_PATH/../../scripts/gate.sh" Lint make lint
+      run: exec "$GITHUB_ACTION_PATH/../../scripts/gate.sh" Lint make -o build lint
 
     - name: Lint the Dockerfile
       if: steps.prepare.outputs.dockerfile != ''
@@ -239,7 +241,7 @@ runs:
     - name: Test
       shell: bash
       working-directory: ${{ inputs.working-directory }}
-      run: exec "$GITHUB_ACTION_PATH/../../scripts/gate.sh" Test make test
+      run: exec "$GITHUB_ACTION_PATH/../../scripts/gate.sh" Test make -o build test
 
     - name: Mutation
       shell: bash
