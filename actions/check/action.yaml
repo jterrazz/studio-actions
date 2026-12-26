@@ -15,7 +15,7 @@ inputs:
     description: File that names the Go version, go.mod for one (empty skips it; Go is set up when this or go-version is set)
     default: ""
   browsers:
-    description: Provision Playwright chromium before Test, cached by the version the lockfile names
+    description: Provision Playwright Chromium Headless Shell before Test, cached by the version the lockfile names
     default: "false"
   mutation:
     description: Run the Makefile's `mutation` target after Test, over the change the event carries
@@ -172,7 +172,7 @@ runs:
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.cache/ms-playwright
-        key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.prepare.outputs.playwright }}
+        key: playwright-shell-${{ runner.os }}-${{ runner.arch }}-${{ steps.prepare.outputs.playwright }}
 
     - name: Install
       shell: bash
@@ -194,7 +194,7 @@ runs:
       shell: bash
       working-directory: ${{ inputs.working-directory }}
       run: |
-        npx playwright install chromium
+        npx playwright install --only-shell chromium
         for attempt in 1 2 3; do
           if sudo env "PATH=$PATH" timeout -k 10 120 npx playwright install-deps chromium; then
             exit 0
