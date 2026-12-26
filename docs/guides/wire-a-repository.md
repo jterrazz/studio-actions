@@ -42,7 +42,10 @@ jobs:
 ```
 
 Open a pull request: a job named `Check / Check` appears on it. If your tests open a real
-browser, add `with: { browsers: true }` and Chromium is installed for them.
+browser, add `with: { browsers: true }` to install Chromium Headless Shell
+and the system libraries used by Playwright's default headless launch. A suite
+that opens a visible window or uses the full `chromium` channel must also run
+`npx playwright install chromium` in its own setup before the first launch.
 
 ## Publish a package to npm
 

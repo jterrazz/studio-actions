@@ -8,7 +8,7 @@ on:
         default: "24"
         type: string
       browsers:
-        description: Provision Playwright chromium before Test, as the caller's Check does
+        description: Provision Playwright Chromium Headless Shell before Test, as the caller's Check does
         default: false
         type: boolean
 
