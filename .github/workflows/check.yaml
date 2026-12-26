@@ -16,7 +16,7 @@ on:
         default: ""
         type: string
       browsers:
-        description: Provision Playwright chromium before Test, cached by the version the lockfile names
+        description: Provision Playwright Chromium Headless Shell before Test, cached by the version the lockfile names
         default: false
         type: boolean
       mutation:

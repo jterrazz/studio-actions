@@ -24,9 +24,28 @@ results=("${PIPESTATUS[@]}")
 set -e
 status=${results[0]}
 if ((results[1] != 0)); then status=1; fi
+# outside: TypeScript names its stage in both the runner and local proof. Test output can quote "nothing ran".
+proven() {
+  local stage
+  case "$1" in
+    Lint) stage="check" ;;
+    Test) stage="test" ;;
+    Mutation) stage="mutation" ;;
+    *) return 1 ;;
+  esac
+  awk -v stage="$stage" '
+    $0 == "▸ typescript " stage ", proven green" { hit = 1; exit }
+    /✓ Proven green:/ {
+      gsub(/\033\[[0-9;]*m/, "")
+      if (index($0, " TYPESCRIPT  ✓ Proven green: this tree passed `typescript " stage "` at ") == 1 &&
+          /; nothing ran, and --cold runs it again$/) { hit = 1; exit }
+    }
+    END { exit !(hit || (NR == 1 && $0 == "nothing ran")) }
+  ' "$2"
+}
+
 cached=false
-# outside: @jterrazz/typescript says "nothing ran" when it proves a gate from the tree's cached verdict.
-if [ "$status" -eq 0 ] && grep -q 'nothing ran' "$log"; then cached=true; fi
+if [ "$status" -eq 0 ] && proven "$name" "$log"; then cached=true; fi
 outcome=success
 if ((status != 0)); then outcome=failure; fi
 record "$name" "$outcome" "$((SECONDS - start))" "$cached" ""
