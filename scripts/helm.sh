@@ -13,9 +13,10 @@ esac
 HELM="$RUNNER_TEMP/helm-$helm_version/linux-$helm_arch/helm"
 if [ ! -x "$HELM" ]; then
   helm_archive="$RUNNER_TEMP/helm-$helm_version.tar.gz"
-  curl -fsSL -o "$helm_archive" "https://get.helm.sh/helm-${helm_version}-linux-${helm_arch}.tar.gz"
-  echo "${helm_sha256}  $helm_archive" | sha256sum --check --quiet
-  mkdir -p "$RUNNER_TEMP/helm-$helm_version"
-  tar -xzf "$helm_archive" -C "$RUNNER_TEMP/helm-$helm_version" "linux-$helm_arch/helm"
+  # hazard: Manifest sources this file in an OR list, where Bash ignores errexit.
+  curl -fsSL -o "$helm_archive" "https://get.helm.sh/helm-${helm_version}-linux-${helm_arch}.tar.gz" || return 1
+  echo "${helm_sha256}  $helm_archive" | sha256sum --check --quiet || return 1
+  mkdir -p "$RUNNER_TEMP/helm-$helm_version" || return 1
+  tar -xzf "$helm_archive" -C "$RUNNER_TEMP/helm-$helm_version" "linux-$helm_arch/helm" || return 1
 fi
 export HELM
