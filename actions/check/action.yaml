@@ -209,10 +209,12 @@ runs:
       working-directory: ${{ inputs.working-directory }}
       run: exec "$GITHUB_ACTION_PATH/../../scripts/gate.sh" Build make build
 
+    # invariant: Build already ran in this job. Treat just that target as up to date,
+    # including when it is phony. Lint, Test and Mutation still run their own prerequisites.
     - name: Lint
       shell: bash
       working-directory: ${{ inputs.working-directory }}
-      run: exec "$GITHUB_ACTION_PATH/../../scripts/gate.sh" Lint make lint
+      run: exec "$GITHUB_ACTION_PATH/../../scripts/gate.sh" Lint make -o build lint
 
     - name: Lint the Dockerfile
       if: steps.prepare.outputs.dockerfile != ''
@@ -236,7 +238,7 @@ runs:
     - name: Test
       shell: bash
       working-directory: ${{ inputs.working-directory }}
-      run: exec "$GITHUB_ACTION_PATH/../../scripts/gate.sh" Test make test
+      run: exec "$GITHUB_ACTION_PATH/../../scripts/gate.sh" Test make -o build test
 
     - name: Mutation
       shell: bash
