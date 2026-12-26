@@ -23,3 +23,37 @@ test('gate receipts distinguish failure, cached success, explicit skip and broke
     assert.equal(rows[1].cached, true);
     assert.equal(rows[2].note, 'no lockfile');
 });
+
+test('Check builds once and still runs each dependent make target and its own prerequisites', t => {
+    const dir = mkdtempSync(join(tmpdir(), 'gates-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    writeFileSync(join(dir, 'Makefile'), [
+        '.PHONY: build lint test mutation prepare',
+        'build prepare:',
+        '\t@echo $@ >> calls',
+        'mutation: build prepare',
+        'lint test: build prepare',
+        'lint test mutation:',
+        '\t@echo $@ >> calls',
+        '',
+    ].join('\n'));
+    const action = readFileSync('actions/check/action.yaml', 'utf8');
+    const gates = [...action.matchAll(/run: exec (".*?\/scripts\/(?:gate|mutation)\.sh".*)$/gm)]
+        .map(([, command]) => command)
+        .filter(command => / (Build|Lint|Test) make |\/mutation\.sh"/.test(command));
+    for (const command of gates) {
+        const run = spawnSync('bash', ['-c', command], {
+            cwd: dir,
+            encoding: 'utf8',
+            env: {
+                ...process.env, GITHUB_ACTION_PATH: join(process.cwd(), 'actions/check'),
+                BASE: '', BEFORE: '', MUTATION: 'true', STUDIO_CHECK_DIR: dir,
+            },
+        });
+        assert.equal(run.status, 0, run.stderr);
+    }
+    assert.equal(readFileSync(join(dir, 'calls'), 'utf8'),
+        'build\nprepare\nlint\nprepare\ntest\nprepare\nmutation\n');
+    const gatesRun = readFileSync(join(dir, 'gates.jsonl'), 'utf8').trim().split('\n');
+    assert.deepEqual(gatesRun.map(row => JSON.parse(row).name), ['Build', 'Lint', 'Test', 'Mutation']);
+});

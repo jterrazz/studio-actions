@@ -12,7 +12,7 @@ from the files in [`.github/workflows/`](../../.github/workflows).
 | `node-version`      | `24`                            | Installs Node.js. An empty string skips it                           |
 | `go-version`        | empty                           | Installs Go                                                          |
 | `go-version-file`   | empty                           | Reads the Go version from a file such as `go.mod`. Wins over `go-version` |
-| `browsers`          | `false`                         | Installs Chromium for Playwright, in the version your lockfile names |
+| `browsers`          | `false`                         | Installs Chromium Headless Shell for the locked Playwright version   |
 | `mutation`          | `true`                          | Runs the `mutation` target, if there is one, on what changed         |
 | `dockerfile`        | `Dockerfile`                    | The file the linter reads, if it exists. A warning fails the check   |
 | `manifest`          | `.infrastructure/manifest.yaml` | The manifest to render, if it exists                                 |
@@ -20,6 +20,11 @@ from the files in [`.github/workflows/`](../../.github/workflows).
 | `working-directory` | `.`                             | The folder that holds the `Makefile`                                 |
 
 `grants` also exists, for the tests of this repository alone.
+
+With `browsers` enabled on a self-hosted runner, Check asks Playwright whether the
+image already has all the required system packages. Only an explicit confirmation
+skips the package manager. A missing package, an unfamiliar answer or a timeout
+runs the usual installation with retries. GitHub-hosted jobs install them directly.
 
 ### How dependencies are installed
 

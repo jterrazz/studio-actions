@@ -18,4 +18,4 @@ if [ -n "$since" ]; then
     exec "$here/gate.sh" --off Mutation "only Markdown and docs/ changed"
   fi
 fi
-TYPESCRIPT_MUTATION_SINCE="$since" exec "$here/gate.sh" Mutation make mutation
+TYPESCRIPT_MUTATION_SINCE="$since" exec "$here/gate.sh" Mutation make -o build mutation

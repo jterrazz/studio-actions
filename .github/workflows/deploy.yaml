@@ -20,7 +20,7 @@ on:
         default: "24"
         type: string
       browsers:
-        description: Provision Playwright chromium before Test
+        description: Provision Playwright Chromium Headless Shell before Test
         default: false
         type: boolean
       mutation:
