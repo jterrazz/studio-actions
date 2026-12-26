@@ -24,11 +24,13 @@ runs:
       id: phase
       shell: bash
       env:
+        # value: the primary key and its two fallbacks share a single checkout walk.
+        LOCK_HASH: ${{ inputs.phase == 'restore' && hashFiles('**/package-lock.json', '**/bun.lock', '**/pnpm-lock.yaml', '**/go.sum', '**/Cargo.lock') || '' }}
         PHASE: ${{ inputs.phase }}
         KEY: ${{ inputs.key }}
       run: |
         case "$PHASE" in
-          restore) ;;
+          restore) echo "lock-hash=$LOCK_HASH" >> "$GITHUB_OUTPUT" ;;
           save)
             # value: a save runs `if: always()`, and an empty key means the restore never ran,
             # because a step before it failed: there is nothing to save, and a second red error
@@ -57,10 +59,10 @@ runs:
         # inert (Vite's optimised deps, restored across a lockfile change,
         # re-optimise mid-run and fail browser tests), so a new lockfile
         # starts cold, once.
-        key: artifacts-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/package-lock.json', '**/bun.lock', '**/pnpm-lock.yaml', '**/go.sum', '**/Cargo.lock') }}-${{ github.ref_name }}
+        key: artifacts-${{ runner.os }}-${{ runner.arch }}-${{ steps.phase.outputs.lock-hash }}-${{ github.ref_name }}
         restore-keys: |
-          artifacts-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/package-lock.json', '**/bun.lock', '**/pnpm-lock.yaml', '**/go.sum', '**/Cargo.lock') }}-${{ github.ref_name }}-
-          artifacts-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/package-lock.json', '**/bun.lock', '**/pnpm-lock.yaml', '**/go.sum', '**/Cargo.lock') }}-
+          artifacts-${{ runner.os }}-${{ runner.arch }}-${{ steps.phase.outputs.lock-hash }}-${{ github.ref_name }}-
+          artifacts-${{ runner.os }}-${{ runner.arch }}-${{ steps.phase.outputs.lock-hash }}-
 
     - name: Save
       if: inputs.phase == 'save' && steps.phase.outputs.skip != 'true'
