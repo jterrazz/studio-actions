@@ -193,9 +193,19 @@ runs:
       if: inputs.browsers == 'true'
       shell: bash
       working-directory: ${{ inputs.working-directory }}
+      env:
+        RUNNER_KIND: ${{ runner.environment }}
       run: |
         npx playwright install chromium
         for attempt in 1 2 3; do
+          # outside: Playwright simulates the install on Linux. An older version
+          # may just print commands. Only an explicit all-clear can skip apt.
+          if [ "$attempt" = 1 ] && [ "$RUNNER_KIND" = self-hosted ] &&
+            report=$(timeout -k 5 15 npx playwright install-deps chromium --dry-run) &&
+            [ "$report" = "All system dependencies are installed." ]; then
+            echo "$report"
+            exit 0
+          fi
           if sudo env "PATH=$PATH" timeout -k 10 120 npx playwright install-deps chromium; then
             exit 0
           fi
