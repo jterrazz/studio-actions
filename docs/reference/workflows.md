@@ -21,6 +21,11 @@ from the files in [`.github/workflows/`](../../.github/workflows).
 
 `grants` also exists, for the tests of this repository alone.
 
+With `browsers` enabled on a self-hosted runner, Check asks Playwright whether the
+image already has all the required system packages. Only an explicit confirmation
+skips the package manager. A missing package, an unfamiliar answer or a timeout
+runs the usual installation with retries. GitHub-hosted jobs install them directly.
+
 ### How dependencies are installed
 
 The first line that matches your repository is used:
