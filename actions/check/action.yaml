@@ -75,8 +75,8 @@ runs:
         if [ -f bun.lock ] && jq -e '(.packageManager // "") | startswith("bun@")' package.json >/dev/null 2>&1; then
           bun_version_file="$WORKING_DIRECTORY/package.json"
         fi
-        lock_hash=$(find . -path ./node_modules -prune -o \( -name package-lock.json -o -name bun.lock -o -name pnpm-lock.yaml -o -name go.sum -o -name Cargo.lock \) -print \
-          | { grep -v /node_modules/ || true; } | sort | xargs cat 2>/dev/null | sha256sum | cut -c1-16)
+        lock_hash=$(find . -name node_modules -prune -o \( -name package-lock.json -o -name bun.lock -o -name pnpm-lock.yaml -o -name go.sum -o -name Cargo.lock \) -print0 \
+          | LC_ALL=C sort -z | xargs -0 cat | sha256sum | cut -c1-16)
         expected="Install,Build,Lint"
         if [ -n "$DOCKERFILE" ] && [ -f "$DOCKERFILE" ]; then expected="$expected,Dockerfile"; else DOCKERFILE=""; fi
         if [ -n "$MANIFEST" ] && [ -f "$MANIFEST" ]; then expected="$expected,Manifest"; else MANIFEST=""; fi
@@ -89,10 +89,10 @@ runs:
             playwright=$(node -p "require('./package-lock.json').packages['node_modules/playwright']?.version || ''")
           fi
           if [ -z "$playwright" ] && [ -f bun.lock ]; then
-            playwright=$(grep -oE '"playwright@[^"]+"' bun.lock | head -1 | sed -E 's/"playwright@([^"]+)"/\1/')
+            playwright=$({ grep -oE '"playwright@[^"]+"' bun.lock || [ $? -eq 1 ]; } | sed -nE '1s/"playwright@([^"]+)"/\1/p')
           fi
           if [ -z "$playwright" ] && [ -f pnpm-lock.yaml ]; then
-            playwright=$(grep -oE '/?playwright@[0-9][^:[:space:]]*' pnpm-lock.yaml | head -1 | sed -E 's#.*playwright@##')
+            playwright=$({ grep -oE '/?playwright@[0-9][^:[:space:]]*' pnpm-lock.yaml || [ $? -eq 1 ]; } | sed -nE '1s#.*playwright@##p')
           fi
           if [ -z "$playwright" ]; then
             echo "::error::browsers: true but no lockfile (package-lock.json, bun.lock, pnpm-lock.yaml) names a playwright version"
