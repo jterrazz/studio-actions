@@ -56,7 +56,10 @@ test('a schedule whose main HEAD is the newest tag builds that commit once', () 
     });
 
     assert.equal(result.builds.length, 1);
-    assert.equal(result.deployments.length, 2);
+    assert.deepEqual(result.deployments.map(({env, alias}) => [env, alias]), [
+        ['staging', 'latest'],
+        ['prod', 'v1.7.3'],
+    ]);
 });
 
 test('a schedule with no tag yet, or no release environment, plans no tag build', () => {

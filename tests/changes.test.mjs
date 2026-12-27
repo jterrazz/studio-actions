@@ -8,8 +8,15 @@ import test from 'node:test';
 test('a PR keeps the check name and skips only irrelevant work', t => {
     const cwd = mkdtempSync(join(tmpdir(), 'changes-'));
     t.after(() => rmSync(cwd, { force: true, recursive: true }));
-    const git = (...args) => execFileSync('git', ['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.org', ...args], {cwd, encoding:'utf8'}).trim();
-    const flags = BASE => execFileSync(resolve('scripts/changes.sh'), {cwd, env:{...process.env, BASE}, encoding:'utf8'}).match(/true|false/g);
+    // hazard: Git hooks export repository paths that override the fixture directory.
+    const env = { PATH: process.env.PATH, HOME: cwd, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
+    const git = (...args) => execFileSync('git', ['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.org', ...args], {cwd, env, encoding:'utf8'}).trim();
+    const names = ['code', 'mutation', 'scan', 'alerts'];
+    const expectFlags = (BASE, ...enabled) => {
+        const output = execFileSync(resolve('scripts/changes.sh'), {cwd, env:{...env, BASE}, encoding:'utf8'});
+        assert.deepEqual(output.trimEnd().split('\n').sort(),
+            names.map(name => `${name}=${enabled.includes(name)}`).sort());
+    };
     git('init','-q');
     for (const dir of ['docs','.infrastructure','src','actions/scan-image']) mkdirSync(join(cwd, dir), {recursive:true});
     const commit = path => {
@@ -21,15 +28,17 @@ test('a PR keeps the check name and skips only irrelevant work', t => {
     const base = commit('src/app.ts');
     commit('docs/page.md');
     commit('README.md');
-    assert.deepEqual(flags(base), ['false','false','false','false']);
-    for (const missing of ['', '0'.repeat(40)]) assert.deepEqual(flags(missing), Array(4).fill('true'));
+    expectFlags(base);
+    for (const missing of ['', '0'.repeat(40)]) expectFlags(missing, ...names);
     const alert = commit('.infrastructure/rule.yaml');
-    assert.deepEqual(flags(base), ['true','false','false','true']);
+    expectFlags(base, 'code', 'alerts');
     renameSync(join(cwd,'src/app.ts'),join(cwd,'docs/app.ts'));
     const moved = commit();
-    assert.deepEqual(flags(alert), ['true','true','false','false']);
-    commit('actions/scan-image/action.yaml');
-    assert.deepEqual(flags(moved), ['true','true','true','false']);
-    commit('src/a\nb.ts');
-    assert.deepEqual(flags(base), Array(4).fill('true'));
+    expectFlags(alert, 'code', 'mutation');
+    const scan = commit('actions/scan-image/action.yaml');
+    expectFlags(moved, 'code', 'mutation', 'scan');
+    mkdirSync(join(cwd, 'src/a\n.github'));
+    commit('src/a\n.github/workflow.yaml');
+    expectFlags(scan, 'code', 'mutation');
+    expectFlags(base, ...names);
 });

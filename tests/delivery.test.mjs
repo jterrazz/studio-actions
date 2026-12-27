@@ -45,6 +45,7 @@ test('the registry preflight retries DNS failure, accepts only the 401 challenge
     `],{input:sequence}).status;
     assert.equal(probe('dns\n401\n'),0);
     assert.equal(probe('200\n401\n'),0);
+    assert.equal(probe('dns\n200\n401\n'),0);
     assert.equal(probe('dns\n200\n403\n401\n'),1);
 });
 
