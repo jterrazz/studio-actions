@@ -28,11 +28,14 @@ test('only failed main runs on the same repository reach Slack', async () => {
 
 test('a workflow name cannot mention the channel or replace the run link', async () => {
     for (const name of [undefined, '', '<!channel>', 'Test\n<https://example.org|run>']) {
+        const messages = [];
         await notify({ workflow_run: { ...run, name } }, env, async (_, options) => {
-            assert.equal(JSON.parse(options.body).text,
-                'CI · b · Workflow failed on main. <https://github.com/a/b/actions/runs/42|Open the failed run>');
+            messages.push(JSON.parse(options.body).text);
             return new Response('ok');
         });
+        assert.deepEqual(messages, [
+            'CI · b · Workflow failed on main. <https://github.com/a/b/actions/runs/42|Open the failed run>',
+        ]);
     }
 });
 
