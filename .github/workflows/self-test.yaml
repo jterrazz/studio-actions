@@ -353,7 +353,9 @@ jobs:
         run: |
           jq -e '
             .scripts.outputs.scan as $scan |
-            (del(.scan) | length == 9 and all(.[]; .result == "success"))
+            (if env.GITHUB_REF | startswith("refs/tags/") then "skipped" else "success" end) as $dry |
+            (del(.scan, .deploy, .["deploy-assert"]) | length == 7 and all(.[]; .result == "success"))
+            and .deploy.result == $dry and .["deploy-assert"].result == $dry
             and .["check-failing"].outputs.outcome == "failure"
             and (($scan == "true" and .scan.result == "success")
               or ($scan == "false" and .scan.result == "skipped"))
