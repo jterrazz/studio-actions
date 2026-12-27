@@ -12,11 +12,17 @@ case "$(uname -m)" in
 esac
 HELM="$RUNNER_TEMP/helm-$helm_version/linux-$helm_arch/helm"
 if [ ! -x "$HELM" ]; then
-  helm_archive="$RUNNER_TEMP/helm-$helm_version.tar.gz"
   # hazard: Manifest sources this file in an OR list, where Bash ignores errexit.
-  curl -fsSL -o "$helm_archive" "https://get.helm.sh/helm-${helm_version}-linux-${helm_arch}.tar.gz" || return 1
-  echo "${helm_sha256}  $helm_archive" | sha256sum --check --quiet || return 1
-  mkdir -p "$RUNNER_TEMP/helm-$helm_version" || return 1
-  tar -xzf "$helm_archive" -C "$RUNNER_TEMP/helm-$helm_version" "linux-$helm_arch/helm" || return 1
+  # A failed extractor can leave an executable. Only publish the completed file.
+  (
+    helm_tmp=$(mktemp -d "$RUNNER_TEMP/helm.XXXXXXXX") || exit 1
+    trap 'rm -rf "$helm_tmp"' EXIT
+    helm_archive="$helm_tmp/helm.tar.gz"
+    curl -fsSL -o "$helm_archive" "https://get.helm.sh/helm-${helm_version}-linux-${helm_arch}.tar.gz" || exit 1
+    echo "${helm_sha256}  $helm_archive" | sha256sum --check --quiet || exit 1
+    mkdir -p "${HELM%/*}" || exit 1
+    tar -xzf "$helm_archive" -C "$helm_tmp" "linux-$helm_arch/helm" || exit 1
+    mv "$helm_tmp/linux-$helm_arch/helm" "$HELM"
+  ) || return 1
 fi
 export HELM
