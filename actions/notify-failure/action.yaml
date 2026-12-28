@@ -1,6 +1,11 @@
 name: Notify failure
 description: Send a failed main run directly to Slack using the CI identity
 
+inputs:
+  failed:
+    description: Report this run from a job gated on failure
+    default: "false"
+
 runs:
   using: composite
   steps:
@@ -20,4 +25,6 @@ runs:
 
     - name: Report the failed run
       shell: bash
+      env:
+        FAILED_RUN: ${{ inputs.failed }}
       run: node "$GITHUB_ACTION_PATH/../../scripts/notify-failure.mjs"

@@ -78,3 +78,29 @@ test('each OIDC step exports only the key its job consumes', () => {
         for (const step of steps) assert.match(step, /method: oidc/);
     }
 });
+
+test('a failed job reports its own main run without reading the event payload', async () => {
+    const current = {
+        ...env, FAILED_RUN: 'true', GITHUB_EVENT_NAME: 'push',
+        GITHUB_WORKFLOW: 'Main', GITHUB_RUN_ID: '99',
+    };
+    for (const change of [
+        { GITHUB_REF: 'refs/heads/topic' },
+        { GITHUB_EVENT_NAME: 'pull_request' },
+        { GITHUB_EVENT_NAME: 'workflow_run' },
+        { FAILED_RUN: 'false' },
+        { FAILED_RUN: '' },
+    ]) {
+        assert.equal(await notify({}, { ...current, ...change }, assert.fail), false);
+    }
+    const messages = [];
+    for (const trigger of ['push', 'schedule', 'workflow_dispatch']) {
+        const sent = await notify({ workflow_run: run }, { ...current, GITHUB_EVENT_NAME: trigger }, async (_, options) => {
+            messages.push(JSON.parse(options.body).text);
+            return new Response('ok');
+        });
+        assert.equal(sent, true);
+    }
+    assert.deepEqual(messages,
+        Array(3).fill('CI · b · Main failed on main. <https://github.com/a/b/actions/runs/99|Open the failed run>'));
+});

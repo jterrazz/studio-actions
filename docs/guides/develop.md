@@ -13,7 +13,8 @@ make lint
 ```
 
 The first runs the unit tests. The second downloads the checker, then reads these pages, the comments and the names. For
-the workflows and shell scripts, install `zizmor`, `actionlint` and `shellcheck`, then run
+the workflows and shell scripts, install `zizmor`, [Actionlint 1.17.1](https://github.com/kjanat/actionlint/releases/tag/v1.17.1)
+and `shellcheck`, then run
 `make check`, which does everything.
 
 ## Which file to open

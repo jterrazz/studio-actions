@@ -173,9 +173,20 @@ A fix for a known flaw opens at once, without waiting for the week.
 
 ## Hear about a failure on main
 
-A red run on `main` has no pull request to show it. Copy
-[`warn.yaml`](../../.github/workflows/warn.yaml), and replace `Self-test` with the names of
-your own workflows. Leave out its `workflow_dispatch` test, which only works here.
+Add a job after your required checks. It calls [Warn](../../.github/workflows/warn.yaml) only on
+a failed run of `main`. Set `needs` to the job that decides the verdict and use the same release
+as your other shared workflows.
+
+```yaml
+  warn:
+    needs: check
+    if: failure() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    permissions:
+      id-token: write
+    uses: jterrazz/studio-actions/.github/workflows/warn.yaml@<commit>
+    with:
+      failed: true
+```
 
 Slack then receives `CI · my-app · Deploy failed on main.` with a link to the run. A
 cancelled run sends nothing.

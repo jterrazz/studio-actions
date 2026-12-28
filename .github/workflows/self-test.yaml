@@ -56,12 +56,12 @@ jobs:
       # hazard: the binary, pinned by version and checksum, as every tool these workflows fetch.
       - name: Lint the workflows
         env:
-          VERSION: "1.7.12"
-          SHA256: "325e971b6ba9bfa504672e29be93c24981eeb1c07576d730e9f7c8805afff0c6"
+          VERSION: "1.17.1"
+          SHA256: "81fa498f30f5dfadcc87fff0ff073281703fc56e9b50bc523b415c69aef0cccc"
         run: |
           set -euo pipefail
           archive="actionlint_${VERSION}_linux_arm64.tar.gz"
-          curl -fsSL -o "$RUNNER_TEMP/$archive" "https://github.com/rhysd/actionlint/releases/download/v${VERSION}/${archive}"
+          curl -fsSL -o "$RUNNER_TEMP/$archive" "https://github.com/kjanat/actionlint/releases/download/v${VERSION}/${archive}"
           echo "${SHA256}  $RUNNER_TEMP/$archive" | sha256sum --check --quiet
           tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" actionlint
           archive=zizmor-aarch64-unknown-linux-gnu.tar.gz
@@ -139,7 +139,7 @@ jobs:
   # beside the workspace and runs the check from there, as it does in a caller.
   workflow:
     name: Workflow
-    uses: ./.github/workflows/check.yaml # zizmor: ignore[self-repository] -- local reusable workflow syntax
+    uses: $/.github/workflows/check.yaml
     with:
       working-directory: tests/fixtures/projects/passing
       node-version: ""
@@ -159,7 +159,7 @@ jobs:
     permissions:
       contents: read
       id-token: write # Federate this job without a long-lived credential.
-    uses: ./.github/workflows/deploy.yaml # zizmor: ignore[self-repository] -- local reusable workflow syntax
+    uses: $/.github/workflows/deploy.yaml
     with:
       image-name: fixture-app
       manifest: tests/fixtures/projects/passing/.infrastructure/release-only.yaml
@@ -360,3 +360,12 @@ jobs:
             and (($scan == "true" and .scan.result == "success")
               or ($scan == "false" and .scan.result == "skipped"))
           ' <<< "$RESULTS"
+
+  warn:
+    needs: required
+    if: failure() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.required.result == 'failure'
+    permissions:
+      id-token: write # Fetch only the warning webhook in the notification job.
+    uses: $/.github/workflows/warn.yaml
+    with:
+      failed: true

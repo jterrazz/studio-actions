@@ -144,7 +144,12 @@ runs:
     - name: Install node-gyp
       if: steps.prepare.outputs.lock == 'bun.lock'
       shell: bash
-      run: npm install --global --silent node-gyp@13.1.0 # zizmor: ignore[adhoc-packages] -- pinned build dependency for Bun
+      run: |
+        set -euo pipefail
+        tools="$RUNNER_TEMP/studio-build-tools"
+        mkdir -p "$tools"
+        cp "$GITHUB_ACTION_PATH/build-tools/package.json" "$GITHUB_ACTION_PATH/build-tools/package-lock.json" "$tools/"
+        npm ci --prefix "$tools" --ignore-scripts --no-audit --no-fund
 
     - name: Set up Go
       if: inputs.go-version != '' || inputs.go-version-file != ''
@@ -185,6 +190,9 @@ runs:
       run: |
         if [ "$LOCK" = "none" ] && ! grep -qE '^node_modules(/\.install)?:' Makefile 2>/dev/null; then
           exec "$GITHUB_ACTION_PATH/../../scripts/gate.sh" --off Install "no lockfile"
+        fi
+        if [ "$LOCK" = "bun.lock" ]; then
+          export PATH="$RUNNER_TEMP/studio-build-tools/node_modules/.bin:$PATH"
         fi
         exec "$GITHUB_ACTION_PATH/../../scripts/gate.sh" Install "$GITHUB_ACTION_PATH/../../scripts/install.sh"
 
