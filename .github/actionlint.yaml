@@ -1,9 +1,0 @@
-self-hosted-runner:
-  # outside: a GitHub-hosted label newer than the actionlint release that judges it.
-  labels: [ubuntu-26.04-arm]
-
-paths:
-  .github/workflows/*.yaml:
-    ignore:
-      # outside: 1.7.12 predates $/. Self-test resolves these actions on GitHub.
-      - 'specifying action "\$/actions/[a-z-]+" in invalid format because ref is missing'

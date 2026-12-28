@@ -26,8 +26,7 @@ runs:
       env:
         API_SERVER: ${{ inputs.api-server }}
         AUDIENCE: ${{ inputs.audience }}
-      # invariant: GITHUB_ENV receives only the runner-owned kubeconfig path.
-      run: | # zizmor: ignore[github-env]
+      run: |
         set -euo pipefail
         if [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
           echo "::error::no OIDC token available: the calling job must grant 'permissions: id-token: write'"
@@ -70,5 +69,12 @@ runs:
         current-context: k3s
         KUBECONFIG
         chmod 600 "$RUNNER_TEMP/kubeconfig"
-        echo "KUBECONFIG=$RUNNER_TEMP/kubeconfig" >> "$GITHUB_ENV"
         KUBECONFIG="$RUNNER_TEMP/kubeconfig" kubectl auth whoami
+
+    # invariant: the Actions toolkit writes a delimited value, without shell interpolation.
+    - name: Share the verified kubeconfig with this job
+      uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+      with:
+        script: |
+          const path = require('node:path')
+          core.exportVariable('KUBECONFIG', path.join(process.env.RUNNER_TEMP, 'kubeconfig'))
