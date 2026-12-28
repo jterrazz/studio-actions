@@ -2,6 +2,6 @@
   "name": "studio-check-build-tools",
   "private": true,
   "dependencies": {
-    "node-gyp": "13.1.0"
+    "node-gyp": "13.2.0"
   }
 }
