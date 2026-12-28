@@ -5,7 +5,6 @@
 # GET / and expects 200), the contract studio-infrastructure's platform suite reads too. A
 # namespace whose Deployment no longer runs DIGEST was deployed again since: it fails Verify before
 # an alias can move. Writes REPORT; exits 1 on a failed rollout or probe.
-# shellcheck disable=SC2016
 set -uo pipefail
 ns="$NAMESPACE"
 jq -n --arg env "$ENVIRONMENT" --arg ns "$ns" '{env: $env, namespace: $ns, ready: null, probes: [], outcome: "failure", superseded: false, promoted: null}' > "$REPORT"
@@ -19,7 +18,7 @@ while IFS= read -r deployment; do
 done <<< "$deployments"
 snapshot=$(kubectl get deployments -n "$ns" -o json)
 ready=$(jq -r '"\([.items[].status.readyReplicas // 0] | add // 0)/\([.items[].spec.replicas // 0] | add // 0)"' <<< "$snapshot")
-update --arg ready "$ready" --arg digest "$DIGEST" '.ready = $ready | .digest = $digest'
+update --arg ready "$ready" --arg digest "$DIGEST" -f "$(dirname "$0")/record-rollout.jq"
 echo "ready $ready"
 # invariant: an empty or mixed rollout must never authorize promotion.
 expected="$REGISTRY/$IMAGE@$DIGEST"
@@ -75,7 +74,7 @@ while read -r route; do
     echo "::error::$method $url answered $status, its smoke annotations expect $(jq -r '.expect | join(" or ")' <<< "$route")${location:+ to $location}"
   fi
   update --argjson route "$route" --arg url "$url" --argjson status "$status" --argjson ok "$ok" \
-    '.probes += [{url: $url, path: $route.path, method: $route.method, expect: $route.expect, status: $status, ok: $ok}]'
+    -f "$(dirname "$0")/record-probe.jq"
 done <<< "$routes"
 if [ "$failed" -ne 0 ]; then exit 1; fi
 update '.outcome = "success"'

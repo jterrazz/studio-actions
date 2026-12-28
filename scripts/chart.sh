@@ -29,6 +29,15 @@ export CHART_TAG="manifest-v$CHART_VERSION"
 # outside: sha256sum on Linux, shasum on macOS: the same output format.
 if command -v sha256sum > /dev/null 2>&1; then chart_sha=(sha256sum); else chart_sha=(shasum -a 256); fi
 
+# invariant: the chart names two %s slots, first the application, then the environment.
+chart_namespace() {
+  if [[ ! $1 =~ ^([^%]*)%s([^%]*)%s([^%]*)$ ]]; then
+    echo "::error::Invalid application namespace pattern in the chart" >&2
+    return 1
+  fi
+  printf '%s%s%s%s%s\n' "${BASH_REMATCH[1]}" "$2" "${BASH_REMATCH[2]}" "$3" "${BASH_REMATCH[3]}"
+}
+
 # invariant: the digest of an unpacked chart, <directory> holding Chart.yaml at its root.
 chart_digest() {
   [ -f "$1/Chart.yaml" ] || { echo "::error::$1 holds no Chart.yaml" >&2; return 1; }
