@@ -1,0 +1,1 @@
+.ready = $ready | .digest = $digest

@@ -75,6 +75,12 @@ test('only tunnel routes use curl and private routes require matching Kubernetes
     const success = run(route('websecure', '/api/ready'), route('tunnel', '/public'));
     assert.equal(success.status, 0, success.stderr);
     assert.match(success.stdout, /Kubernetes readiness confirmed/);
+    const report = JSON.parse(readFileSync(join(dir, 'report'), 'utf8'));
+    assert.equal(report.ready, '1/1');
+    assert.equal(report.digest, 'digest');
+    assert.deepEqual(report.probes, [{
+        url: 'https://tunnel.example/public', path: '/public', method: 'GET', expect: [200], status: 200, ok: true,
+    }]);
     assert.equal(run(route('websecure', '/api/wrong')).status, 1);
     assert.deepEqual(readFileSync(join(dir, 'calls'), 'utf8').match(/https:\/\/\S+/g), ['https://tunnel.example/public']);
 });

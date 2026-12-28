@@ -33,8 +33,7 @@ pattern=$(yq -er '.application.namespace' "$names")
 labels=$(yq -er '.labels' "$names")
 REGISTRY=$(yq -er '.registry.host' "$names")
 bash "$here/evidence.sh" verify "$REGISTRY/$IMAGE@$DIGEST" "$RUNNER_TEMP/studio-proof"
-# shellcheck disable=SC2059
-ns=$(printf "$pattern" "$IMAGE" "$ENVIRONMENT")
+ns=$(chart_namespace "$pattern" "$IMAGE" "$ENVIRONMENT")
 report="$RUNNER_TEMP/studio-report/deploy-$ENVIRONMENT.json"
 mkdir -p "$RUNNER_TEMP/studio-report"
 jq -n --arg env "$ENVIRONMENT" --arg ns "$ns" --arg tag "$TAG" --arg digest "$DIGEST" \

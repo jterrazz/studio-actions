@@ -119,3 +119,14 @@ test('delivery rejects failed planning, duplicate receipts and a missing deploym
     }
     assert.throws(() => assertDelivered({plan:{deployments:[{env:'prod'}]}, builds:[], deploys:[], verifies:[]}, needs), /Incomplete/);
 });
+
+test('the chart namespace has exactly two string slots for the app and environment', () => {
+    const namespace = pattern => spawnSync('bash', ['-c',
+        'source scripts/chart.sh && chart_namespace "$1" app prod', 'bash', pattern,
+    ], { encoding: 'utf8' });
+    assert.equal(namespace('%s-%s').stdout, 'app-prod\n');
+    assert.equal(namespace('team-%s-on-%s-ns').stdout, 'team-app-on-prod-ns\n');
+    for (const invalid of ['%s', '%s-%s-%s', '%d-%s', '%s-%%-%s']) {
+        assert.notEqual(namespace(invalid).status, 0);
+    }
+});

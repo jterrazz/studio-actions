@@ -58,8 +58,7 @@ environments=$(yq -r '.environments // {} | keys | .[]' "$manifest")
 
 failed=()
 for environment in $environments; do
-  # shellcheck disable=SC2059
-  release=$(printf "$pattern" "$name" "$environment")
+  release=$(chart_namespace "$pattern" "$name" "$environment") || exit 1
   values="$RUNNER_TEMP/studio-context-$environment.json"
   if ! bash "$chart/deployer/context.sh" "$manifest" "$environment" \
     "$registry/$name@sha256:$(printf '0%.0s' {1..64})" "${GITHUB_REPOSITORY:-jterrazz/$name}" > "$values"; then
@@ -95,8 +94,7 @@ if [ "${#failed[@]}" -eq 0 ]; then
     fail "the host grants could not be read from $CHART_REPOSITORY"
   fi
   for environment in $environments; do
-    # shellcheck disable=SC2059
-    release=$(printf "$pattern" "$name" "$environment")
+    release=$(chart_namespace "$pattern" "$name" "$environment") || exit 1
     routes="$RUNNER_TEMP/studio-render/$release.routes"
     yq -N -o=json -I=0 'select(.kind == "IngressRoute") | .spec' "$RUNNER_TEMP/studio-render/$release.yaml" |
       jq -r '.entryPoints[] as $listener | .routes[] | [$listener,(.match | split("`")[1])] | @tsv' > "$routes" ||
