@@ -43,12 +43,12 @@ fi
 phase="install the pinned Cosign binary"
 cosign="$RUNNER_TEMP/cosign"
 arch=arm64
-sha=bbb2ebc765f483cf9fac42da8763dddc2b55b350ee12ea0c44a520a6d6d52334
+sha=c84ae4e7cf6e53144927a255cc74f160d737d916332d2e78eec681ec33b90977
 if [[ $(uname -m) == x86_64 ]]; then
   arch=amd64
-  sha=318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6
+  sha=51c91de4d1a42872db0067b48518175e8cb08f6c1d53c21bdc8cb1c552f53afe
 fi
-curl -fsSL --retry 3 https://github.com/sigstore/cosign/releases/download/v3.1.6/cosign-linux-$arch -o "$cosign"
+curl -fsSL --retry 3 https://github.com/sigstore/cosign/releases/download/v3.1.7/cosign-linux-$arch -o "$cosign"
 echo "$sha  $cosign" | sha256sum --check --quiet
 chmod 700 "$cosign"
 if [[ $mode == sign ]]; then
