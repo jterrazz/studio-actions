@@ -38,7 +38,7 @@ an image build.
 file in the chart:
 
 ```text
-8.2.0 sha256:8aff9c45c81e504396…
+8.4.1 sha256:d9700217df31618798…
 ```
 
 Check downloads the public source of that version and packages it. Build pulls the
