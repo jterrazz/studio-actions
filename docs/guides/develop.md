@@ -71,7 +71,7 @@ Good models: why Buildx uses `network=host` (`actions/build-image`), why Trivy i
 Once studio-infrastructure has published `manifest-v<version>`:
 
 ```sh
-make pin-chart VERSION=8.2.0
+make pin-chart VERSION=8.4.1
 ```
 
 It downloads that version, checks its digest, and rewrites `chart.lock`. The version and the
