@@ -13,6 +13,11 @@ repository writes its own workflow. Each folder's `action.yaml` lists its inputs
 | [`cache-artifacts`](../../actions/cache-artifacts)                | Restores or saves `.artifacts/`                                     |
 | [`resolve-mutation-range`](../../actions/resolve-mutation-range)  | Finds the commit a change started from                              |
 
+## Publish a package
+
+[`publish-npm`](../../actions/publish-npm) verifies the package directory under
+the checkout, reads the final manifest and publishes with the calling job's identity.
+
 ## Deploy an app
 
 | Action                                             | What it does                                                                          |

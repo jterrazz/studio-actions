@@ -96,9 +96,10 @@ alias.
 
 ## The Publish
 
-For an npm package, `publish-npm.yaml` runs Check, then `npm publish --access public
---provenance`. npm recognises the GitHub job itself, so no token is stored. Provenance is
-a signature that lets anyone see which commit made the package.
+For an npm package, `publish-npm.yaml` runs Check, builds at the root and publishes
+the selected package with public access. npm recognises the GitHub job itself, so no
+long-lived token is stored. For public repositories the workflow also requests
+provenance, a signature that lets anyone see which commit made the package.
 
 The publish step is given 4 minutes. A healthy one takes seconds, and a struggling
 registry would otherwise hold the job for more than ten before failing.

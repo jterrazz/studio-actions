@@ -30,7 +30,7 @@ and `shellcheck`, then run
 | How a manifest is judged                         | `scripts/manifest.sh`, and `deployer/context.sh` in the chart                 |
 | Which chart the apps use                         | `chart.lock`                                                                  |
 | The verdict at the end                           | `scripts/summary.mjs`                                                         |
-| `npm publish`                                    | `.github/workflows/publish-npm.yaml`                                          |
+| `npm publish`                                    | `.github/workflows/publish-npm.yaml`, `actions/publish-npm`, `scripts/publish-npm.sh` |
 | How a job reaches the infrastructure             | `actions/connect-infra`, `actions/connect-cluster`                            |
 
 ## Six rules, and what breaks without them

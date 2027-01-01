@@ -1,0 +1,16 @@
+name: Publish to npm
+description: Publish the checked package with the calling workflow's identity
+inputs:
+  package-directory:
+    description: Folder under the checkout that owns the publishable package
+    default: "."
+
+runs:
+  using: composite
+  steps:
+    - name: Confirm the package and publish
+      shell: bash
+      env:
+        PUBLISH_DIRECTORY: ${{ inputs.package-directory }}
+        PRIVATE_REPOSITORY: ${{ github.event.repository.private }}
+      run: bash "$GITHUB_ACTION_PATH/../../scripts/publish-npm.sh"

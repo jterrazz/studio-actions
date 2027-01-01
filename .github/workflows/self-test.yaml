@@ -73,6 +73,19 @@ jobs:
       - name: Test the scripts
         run: make test
 
+      # invariant: this job has no publish permission. Fail before any registry operation.
+      - name: Reject a missing package
+        id: missing
+        continue-on-error: true
+        uses: $/actions/publish-npm
+        with:
+          package-directory: tests/fixtures/absent-npm-package
+
+      - name: Confirm the rejection
+        env:
+          RESULT: ${{ steps.missing.outcome }}
+        run: test "$RESULT" = failure
+
       - name: Plan a fixture manifest
         id: plan
         uses: $/actions/plan-deploy

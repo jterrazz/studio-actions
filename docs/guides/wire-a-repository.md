@@ -76,6 +76,10 @@ jobs:
         uses: jterrazz/studio-actions/.github/workflows/publish-npm.yaml@<full-commit-sha>
 ```
 
+If the root is private and the build assembles a package elsewhere, give the job
+`with: { package-directory: .artifacts/package }`. The build still runs from the root.
+Check the assembled manifest and match its version to the release tag.
+
 On npmjs.com, the package's owner names this file once as its trusted publisher. Keep the
 name `publish.yaml`: npm trusts that exact name, and renaming the file stops publishing.
 

@@ -80,6 +80,12 @@ These replace `dockerfile`. [The guide](../guides/compile-with-bun.md) shows the
 | -------------- | ------- | --------------------------------- |
 | `node-version` | `24`    | Installs Node.js                  |
 | `browsers`     | `false` | As in Check, and the same as yours |
+| `package-directory` | `.` | Folder containing the final package after `make build` |
+
+For a subdirectory, use the package version as the release tag, with an optional leading
+`v`. The directory must resolve inside the checkout and own a publishable `package.json`.
+Both repository visibilities use npm trusted publishing. Public repositories attach
+[provenance](https://docs.npmjs.com/trusted-publishers/). npm omits it for private sources.
 
 ## Reports
 
