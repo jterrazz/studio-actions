@@ -33,7 +33,7 @@ TypeScript or Go: it runs `make build`, `make lint` and `make test`.
 ```
 
 - **Check** installs, builds, lints and tests, on every pull request.
-- **Publish** checks the package again, then sends it to npm with a signed origin.
+- **Publish** checks the package again, then sends it to npm using the identity of the GitHub job.
 - **Deploy** builds an image, scans it, rolls it out, and asks the app if it answers.
   An image that fails on the way never becomes `latest`.
 
